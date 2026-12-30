@@ -4,15 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My English">
-<meta name="theme-color" content="#fff4d6">
+<meta name="theme-color" content="#7fd6ff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <title>My English</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg id="stage" class="full" preserveAspectRatio="xMidYMax slice"></svg>
+<div id="ui"></div>
+<svg id="fx" class="full" preserveAspectRatio="xMidYMax slice"></svg>
 <main id="screen"></main>
+<script src="world.js"></script>
+<script src="acts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

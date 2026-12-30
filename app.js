@@ -1,23 +1,23 @@
 'use strict';
 const PAIRS=[
- [{id:"come",text:"Come here",pic:"👧⬅️"},{id:"go",text:"Go there",pic:"👧➡️"}],
- [{id:"sit",text:"Sit down",pic:"🪑⬇️"},{id:"stand",text:"Stand up",pic:"🧍⬆️"}],
- [{id:"stop",text:"Stop",pic:"✋🛑"},{id:"walk",text:"Go",pic:"🏃🟢"}],
- [{id:"give",text:"Give me",pic:"🤲🎁"},{id:"take",text:"Take it",pic:"🎁👉"}],
- [{id:"open",text:"Open it",pic:"📖"},{id:"close",text:"Close it",pic:"📕"}],
- [{id:"pick",text:"Pick it up",pic:"🧸⬆️"},{id:"put",text:"Put it down",pic:"🧸⬇️"}],
- [{id:"throw",text:"Throw the ball",pic:"🤾"},{id:"catch",text:"Catch the ball",pic:"🤲⚽"}],
- [{id:"eat",text:"Eat your food",pic:"🍚🥄"},{id:"drink",text:"Drink your water",pic:"🥛💧"}],
- [{id:"wash",text:"Wash your hands",pic:"🧼👐"},{id:"wipe",text:"Wipe your hands",pic:"🧻👐"}],
- [{id:"shoeon",text:"Wear your shoes",pic:"👟🦶"},{id:"shoeoff",text:"Remove your shoes",pic:"👟📤"}],
- [{id:"more",text:"I want more",pic:"🍪➕"},{id:"done",text:"I am done",pic:"🍽️✅"}],
- [{id:"help",text:"Help me",pic:"🙋"},{id:"can",text:"I can do it",pic:"💪"}],
- [{id:"happy",text:"I am happy",pic:"😄"},{id:"sad",text:"I am sad",pic:"😢"}],
- [{id:"yes",text:"Yes, please",pic:"👍😊"},{id:"no",text:"No, thank you",pic:"🙅"}],
- [{id:"brush",text:"Let's brush your teeth",pic:"🪥🦷"},{id:"face",text:"Let's wash your face",pic:"💦🙂"}],
- [{id:"toys",text:"Put your toys in the box",pic:"🧸📥"},{id:"book",text:"Take your book out",pic:"📚📤"}],
- [{id:"water",text:"Can I have some water?",pic:"🙏🥛"},{id:"here",text:"Here you are",pic:"🤝🥛"}],
- [{id:"hand",text:"Hold my hand",pic:"🤝"},{id:"outside",text:"Let's go outside",pic:"🚪🌳"}]
+ [{id:"come",text:"Come here"},{id:"go",text:"Go there"}],
+ [{id:"sit",text:"Sit down"},{id:"stand",text:"Stand up"}],
+ [{id:"stop",text:"Stop"},{id:"walk",text:"Go"}],
+ [{id:"give",text:"Give me"},{id:"take",text:"Take it"}],
+ [{id:"open",text:"Open it"},{id:"close",text:"Close it"}],
+ [{id:"pick",text:"Pick it up"},{id:"put",text:"Put it down"}],
+ [{id:"throw",text:"Throw the ball"},{id:"catch",text:"Catch the ball"}],
+ [{id:"eat",text:"Eat your food"},{id:"drink",text:"Drink your water"}],
+ [{id:"wash",text:"Wash your hands"},{id:"wipe",text:"Wipe your hands"}],
+ [{id:"shoeon",text:"Wear your shoes"},{id:"shoeoff",text:"Remove your shoes"}],
+ [{id:"more",text:"I want more"},{id:"done",text:"I am done"}],
+ [{id:"help",text:"Help me"},{id:"can",text:"I can do it"}],
+ [{id:"happy",text:"I am happy"},{id:"sad",text:"I am sad"}],
+ [{id:"yes",text:"Yes, please"},{id:"no",text:"No, thank you"}],
+ [{id:"brush",text:"Let's brush your teeth"},{id:"face",text:"Let's wash your face"}],
+ [{id:"toys",text:"Put your toys in the box"},{id:"book",text:"Take your book out"}],
+ [{id:"water",text:"Can I have some water?"},{id:"here",text:"Here you are"}],
+ [{id:"hand",text:"Hold my hand"},{id:"outside",text:"Let's go outside"}]
 ];
 const LEVELS=[["Level 1: short action phrases",[0, 1, 2, 3, 4]],["Level 2: everyday actions with things",[5, 6, 7, 8, 9]],["Level 3: saying what she wants and feels",[10, 11, 12, 13]],["Level 4: longer sentences",[14, 15, 16, 17]]];
 const PHRASES=PAIRS.flat();
@@ -36,101 +36,234 @@ const putAudio=(id,v)=>db('readwrite',s=>s.put(v,id));
 const delAudio=id=>db('readwrite',s=>s.delete(id));
 navigator.storage?.persist?.();
 
-/* sound: recorded voice, else the iPad's own voice */
-let ctx;
-function unlock(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}
+/* voice: Mum's recording, else the iPad's own voice */
+let hush=null;
+const voice=()=>{const v=speechSynthesis.getVoices();return v.find(x=>x.lang==='en-IN')||v.find(x=>x.lang==='en-GB')||v.find(x=>x.lang.startsWith('en'))};
 async function play(id){
-  unlock();
+  unlock();hush?.();
   try{
     const rec=await getAudio(id);
     if(rec){const buf=await ctx.decodeAudioData(rec.data.slice(0));
-      return await new Promise(ok=>{const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.onended=ok;s.start();setTimeout(ok,buf.duration*1000+500)})}
+      return await new Promise(ok=>{const n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);n.onended=ok;n.start();hush=()=>{try{n.stop()}catch{}ok()};setTimeout(ok,buf.duration*1000+500)})}
   }catch(e){console.warn(e)}
   if(!window.speechSynthesis)return;
-  await new Promise(ok=>{const u=new SpeechSynthesisUtterance(TEXT[id]);u.lang='en-IN';u.rate=.8;u.onend=u.onerror=ok;speechSynthesis.speak(u);setTimeout(ok,3000)});
+  await new Promise(ok=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(TEXT[id].replace('...',''));u.voice=voice()||null;u.lang=u.voice?.lang||'en-IN';u.rate=.8;u.pitch=1.25;u.onend=u.onerror=ok;hush=()=>{speechSynthesis.cancel();ok()};speechSynthesis.speak(u);setTimeout(ok,3000)});
 }
 
 /* ui helpers */
-const screen=document.getElementById('screen');
+const screen=document.getElementById('screen'), ui=document.getElementById('ui'), board=document.getElementById('stage'), sky=document.getElementById('fx');
 let token=0;
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null));return e}
 function show(...kids){screen.replaceChildren(...kids.flat().filter(Boolean))}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const tap=(label,cls='')=>new Promise(ok=>screen.append(el('button',{class:cls,onclick:ok},label)));
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const day=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const log=(type,id,extra={})=>{state.events.push({t:Date.now(),type,id,...extra});save()};
+const ICON={
+  play:'<svg viewBox="-50 -50 100 100"><path d="M-16,-27 Q-16,-34 -9,-31 L29,-6 Q36,0 29,6 L-9,31 Q-16,34 -16,27Z" fill="#fff"/></svg>',
+  again:'<svg viewBox="-50 -50 100 100"><path d="M24,-14 A28,28 0 1 0 28,8" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M32,-34 V-8 H6Z" fill="#fff"/></svg>',
+  ear:'<svg viewBox="-50 -50 100 100"><path d="M-32,-12 h16 L6,-32 V32 L-16,12 h-16Z" fill="currentColor"/><path d="M18,-15 q12,15 0,30 M29,-26 q22,26 0,52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>',
+  star:`<svg viewBox="-18 -18 36 36"><path d="${STAR}" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`
+};
+const icon=(n,attrs={},...kids)=>{const b=el('button',attrs);b.innerHTML=ICON[n];b.append(...kids);return b};
 
+/* ---------- the stage ---------- */
+let world,scene,onTap=null;
+function resize(){const a=innerWidth/innerHeight,W=Math.max(560,620*a),H=W/a;for(const v of [board,sky])v.setAttribute('viewBox',`${-W/2} ${-(H-150)} ${W} ${H}`);if(world)world.sun.x=Math.max(-285,-W/2+85)}
+addEventListener('resize',resize);resize();
+const spark=new Scene(sky,true);
+function newWorld(i){world?.kill();world=new World(board,i);board.prepend(world.g);resize()}
+function clearPlay(){hush?.();onTap=null;scene?.kill();scene=null;ui.replaceChildren();ui.className=''}
+const party=(n=40)=>{const v=board.viewBox.baseVal;for(let i=0;i<4;i++)spark.burst('confetti',v.x+v.width*(i+.5)/4,v.y+v.height*.35,n/4,1.5)};
+
+/* touches: the game gets them first, then the world */
+board.addEventListener('pointerdown',e=>{
+  unlock();e.preventDefault();
+  if(onTap?.(e))return;
+  const it=e.target.closest('[data-item]'),p=spark.point(e.clientX,e.clientY);
+  if(it&&world.g.contains(it))world.poke(it.dataset.item);
+  else{spark.burst('star',p.x,p.y,3,.4);SFX.pop()}
+});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>{if(!document.body.classList.contains('parents'))e.preventDefault()},{passive:false});
+const near=(item,e,pad=34)=>{const b=item.g.getBoundingClientRect();return e.clientX>b.left-pad&&e.clientX<b.right+pad&&e.clientY>b.top-pad&&e.clientY<b.bottom+pad};
+const middle=(s,item)=>{const b=(item.e?.body||item.g).getBoundingClientRect();return s.point(b.left+b.width/2,b.top+b.height/2)};
+
+/* ---------- home: a place to play, with the friends she has found ---------- */
+const SPOTS=[[-205,-6],[205,-6],[-130,-34],[130,-34],[-262,-40],[262,-40],[-70,-52],[70,-52],[-190,-58]];
+state.friends=state.friends||[];
 function home(){
-  token++;
-  let timer;
-  const stop=()=>clearTimeout(timer);
-  const parents=el('button',{class:'soft hold',onpointerdown:()=>{timer=setTimeout(parentArea,2000)},onpointerup:stop,onpointerleave:stop,onpointercancel:stop},'Parents (hold)');
-  const learned=[...new Set(state.events.filter(e=>e.type==='listen'&&Date.now()-e.t<7*864e5).map(e=>e.id))];
-  show(parents,el('div',{class:'hero bounce'},'🐘'),
-    el('button',{class:'big',onclick:()=>session(false)},'▶ Play'),
-    learned.length>2?el('button',{class:'soft',onclick:()=>session(true)},'🔁 Revision game'):null);
+  token++;clearPlay();document.body.classList.remove('parents');show();
+  newWorld(Math.floor(new Date().getHours()/6)===3?2:state.events.filter(e=>e.type==='session').length%THEMES.length);
+  const s=scene=new Scene(board);
+  [...state.friends].map((k,i)=>[k,i]).reverse().forEach(([k,i])=>s.add('f_'+k,new Actor(k,SPOTS[i][0],SPOTS[i][1],.4)));
+  const e=s.add('elly',new Actor('elly',0,14,.86));
+  (async()=>{await s.wait(400);for(;;){for(let i=0;i<3;i++){await e.pose({rx:140,ry:-270},240,'io');await e.pose({rx:100,ry:-290},240,'io')}await e.rest();await s.wait(6000)}})();
+  let busy=false;
+  onTap=ev=>{
+    const t=ev.target.closest('[data-item]');if(!t||!s.g.contains(t))return false;
+    const a=s.n[t.dataset.item];if(a!==e){SFX.note();s.burst('heart',a.x,a.y-120,4,.6);if(!a.b){a.b=1;a.dance=1;s.wait(1400).then(()=>{a.dance=0;a.b=0})}return true}
+    if(!busy){busy=true;tickle(s,e).then(()=>busy=false)}return true};
+  let timer;const stop=()=>clearTimeout(timer);
+  const learned=recent();
+  ui.append(el('button',{class:'corner',onpointerdown:()=>{timer=setTimeout(parentArea,2000)},onpointerup:stop,onpointerleave:stop,onpointercancel:stop},'Parents (hold)'),
+    el('div',{class:'dock'},icon('play',{class:'round go','aria-label':'Play',onclick:()=>session(false)}),
+      learned.length>2?icon('again',{class:'round rev','aria-label':'Revision game',onclick:()=>session(true)}):null));
+}
+const recent=()=>[...new Set(state.events.filter(e=>e.type==='listen'&&Date.now()-e.t<7*864e5&&TEXT[e.id]).map(e=>e.id))];
+/* tickle Elly: something different each time */
+let lastTickle=-1;
+async function tickle(s,e){
+  let k;do k=Math.floor(Math.random()*5);while(k===lastTickle);lastTickle=k;
+  if(k===0){SFX.giggle();e.pose({eye:0,open:1},120);for(let i=0;i<6;i++)await e.pose({r:i%2?6:-6},90,'io');await e.rest()}
+  if(k===1){await e.pose({tx:10,ty:-75,eye:0},300);await s.wait(250);SFX.trumpet();for(let i=0;i<5;i++){s.burst('bubble',e.x+rnd(-10,30),-330,5);await s.wait(110)}await e.rest()}
+  if(k===2){SFX.boing();await e.cheer(2)}
+  if(k===3){SFX.whoosh();s.to(e,{y:e.y-120},380,'out').then(()=>s.to(e,{y:14},380,'in'));await s.to(e,{r:360},760,'io');e.r=0;SFX.thump();s.burst('star',0,10,14);await e.pose({sq:.8},80);await e.pose({sq:1},400,'bounce')}
+  if(k===4){e.pose({lx:-24,ly:-250,rx:24,ry:-250,eye:0},260);await s.wait(1000);SFX.boing();s.burst('heart',0,-230,14);await e.pose({lx:-130,ly:-250,rx:130,ry:-250,eye:1,open:1},220);await s.wait(700);await e.rest()}
 }
 
-/* a session: hello, listen, find, do, bye */
+/* ---------- one phrase, waiting for her finger ---------- */
+function interact(s,act,again){
+  const t=act.touch,names=(t.tap||t.drag||t.tool).split(',');
+  return new Promise(done=>{
+    let idle=0,over=false,drag=null,fails=0,rub=0,lastP=null;
+    const hint=s.add('hint',thing('handhint',0,0,1.15));hint.o=0;hint.g.style.pointerEvents='none';
+    const goal=()=>t.rub?{x:t.at[0],y:t.at[1]}:middle(s,s.n[t.to||names[0]]);
+    const each=s.each;
+    s.each=dt=>{each?.(dt);if(over)return;idle+=dt;
+      if(!drag&&!t.rub&&!each){for(const n of names){const i=s.n[n];if(i.sq===undefined){i.sx=i.sy=1+Math.max(0,Math.sin(now*4))*.07}}}
+      if(idle>1.6&&!drag){const k=(idle-1.6)%1.8/1.8,a=middle(s,s.n[names[0]]),b=goal();hint.o=Math.min(1,k*6,(1-k)*6);
+        if(t.tap){hint.x=a.x;hint.y=a.y+Math.abs(Math.sin(k*9))*22}
+        else if(t.rub){hint.x=b.x+Math.sin(k*18)*42;hint.y=b.y}
+        else{const q=EASE.io(Math.min(1,k*1.25));hint.x=a.x+(b.x-a.x)*q;hint.y=a.y+(b.y-a.y)*q}}
+      else hint.o=0;
+      if(idle>8){idle=1.6;again()}};
+    const finish=()=>{if(over)return;over=true;hint.o=0;s.each=each;removeEventListener('pointermove',move);removeEventListener('pointerup',drop);removeEventListener('pointercancel',drop);
+      onTap=()=>true;for(const n of names){const i=s.n[n];if(i.sq===undefined)i.sx=i.sy=1}SFX.pop();done()};
+    const move=e=>{
+      if(over)return finish();
+      const p=s.point(e.clientX,e.clientY);
+      if(drag){idle=0;drag.i.x=p.x+drag.dx;drag.i.y=p.y+drag.dy;const g=goal(),m=middle(s,drag.i);if(Math.hypot(g.x-m.x,g.y-m.y)<78)finish()}
+      if(t.rub&&lastP){idle=0;const i=s.n[t.tool];i.x=p.x;i.y=p.y;const d=Math.hypot(p.x-lastP.x,p.y-lastP.y);
+        if(Math.hypot(p.x-t.at[0],p.y-t.at[1])<140){const b=Math.floor(rub/45);rub+=d;if(Math.floor(rub/45)>b){s.burst(t.fx,p.x,p.y,3,.6);SFX[b%2?'pop':'splash']()}if(rub>560)finish()}lastP=p}};
+    const drop=()=>{lastP=null;if(!drag||over)return;const d=drag;drag=null;const g=goal(),m=middle(s,d.i);
+      if(Math.hypot(g.x-m.x,g.y-m.y)<130||++fails>1)return finish();SFX.boing();s.to(d.i,{x:d.x0,y:d.y0},420,'back')};
+    addEventListener('pointermove',move);addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+    onTap=e=>{
+      const p=s.point(e.clientX,e.clientY);
+      if(t.rub){if(Math.hypot(p.x-t.at[0],p.y-t.at[1])<150||near(s.n[t.tool],e)){lastP=p;rub+=70;s.burst(t.fx,p.x,p.y,4,.6);SFX.pop();if(rub>560)finish();return true}return false}
+      const n=names.find(n=>near(s.n[n],e));if(!n)return false;
+      if(t.tap){finish();return true}
+      const i=s.n[n];SFX.pop();s.tw=s.tw.filter(w=>w.o!==i);drag={i,dx:i.x-p.x,dy:i.y-p.y,x0:i.x,y0:i.y};return true};
+  });
+}
+
+/* ---------- bubbles to pop, one of them hides an animal ---------- */
+function bubbles(live){
+  return new Promise(done=>{
+    const s=new Scene(board),v=board.viewBox.baseVal,N=7,secret=Math.floor(Math.random()*N);let left=N,t=0;
+    const end=()=>{if(s.dead)return;onTap=null;s.kill();done()};
+    const all=Array.from({length:N},(_,i)=>{
+      const x=v.x+v.width*(i+.7)/(N+.4),b=s.add('b'+i,new Thing(`<circle r="46" fill="${COLORS[i]}" fill-opacity=".35" stroke="${COLORS[i]}" stroke-width="4"/><ellipse cx="-16" cy="-20" rx="12" ry="8" fill="#fff" opacity=".85" transform="rotate(-35 -16 -20)"/>${i===secret?'':`<path d="${i%2?STAR:HEART}" fill="${COLORS[i]}" transform="scale(1.3)"/>`}`,x,200+rnd(0,160),rnd(.9,1.25)));
+      b.v=rnd(95,150);b.x0=x;if(i===secret)b.pal=s.add('hid',new Actor(pick(Object.keys(SKINS).slice(1)),x,0,.2));if(b.pal)b.pal.e.sh.style.display='none';return b});
+    s.each=dt=>{t+=dt;for(const b of all){if(b.gone)continue;b.y-=b.v*dt;b.x=b.x0+Math.sin(now*1.6+b.x0)*16;if(b.pal){b.pal.x=b.x;b.pal.y=b.y+33}if(b.y<v.y-70){b.gone=1;left--}}
+      if(left<=0||t>9||!live())end()};
+    onTap=e=>{const b=all.find(b=>!b.gone&&near(b,e,14));if(!b)return false;
+      b.gone=1;SFX.pop();SFX.note(all.indexOf(b));s.burst('confetti',b.x,b.y,10);b.o=0;b.g.style.display='none';
+      if(b.pal){const p=b.pal;SFX.giggle();p.pose({lx:-110,ly:-280,rx:110,ry:-280,open:1},150);s.to(p,{s:.5},300,'back');s.arc(p,p.x,30,90,800).then(async()=>{await p.cheer(1);left--})}else left--;
+      return true};
+  });
+}
+
+/* ---------- a session ---------- */
 async function session(revision){
   unlock();
-  const me=++token, live=()=>me===token, start=Date.now();
+  const me=++token,live=()=>me===token,start=Date.now();
   const active=state.pairs.length?state.pairs:[0];
-  // newest two chosen pairs, plus one older pair to revise
-  let pairs=active.slice(-2);
-  const older=active.slice(0,-2);
-  if(older.length)pairs=pairs.concat(older[Math.floor(Math.random()*older.length)]);
+  // the two newest pairs, plus one older pair to revise
+  let pairs=active.slice(-2);const older=active.slice(0,-2);
+  if(older.length)pairs=[pick(older)].concat(pairs);
   let items=pairs.flatMap(i=>PAIRS[i]);
-  if(revision){
-    const seen=new Set(state.events.filter(e=>e.type==='listen'&&Date.now()-e.t<7*864e5).map(e=>e.id));
-    items=shuffle(PHRASES.filter(p=>seen.has(p.id))).slice(0,6);
+  if(revision){const ids=recent();items=shuffle(PHRASES.filter(p=>ids.includes(p.id))).slice(0,6)}
+  clearPlay();newWorld(Math.floor(Math.random()*THEMES.length));
+
+  const steps=(revision?0:items.length)+items.length*2,dots=el('div',{class:'dots'});let doneSteps=0;
+  for(let i=0;i<steps;i++){const d=el('i');d.innerHTML=ICON.star;dots.append(d)}
+  const step=()=>{dots.children[doneSteps++]?.classList.add('on')};
+  const quit=el('button',{class:'corner x','aria-label':'Close',onclick:home},'✕');
+  const says=p=>{const c=el('button',{class:'caption','aria-label':'Hear again',onclick:()=>speak(p)});c.innerHTML=ICON.ear;c.append(el('span',{},p.text));return c};
+  let cap=null;const speak=async p=>{cap?.classList.remove('talk');void cap?.offsetWidth;cap?.classList.add('talk');await play(p.id)};
+  const layout=(...k)=>{ui.className='';ui.replaceChildren(quit,dots,...k.filter(Boolean))};
+  const fresh=()=>{onTap=null;scene?.kill();return scene=new Scene(board)};
+
+  /* hello */
+  layout();let s=fresh();let e=s.add('elly',new Actor('elly',-420,30,.85));
+  await e.walkTo(0,1500);if(!live())return;e.pose({rx:130,ry:-280,open:1},250);e.dance=.5;await Promise.all([play('hello'),s.wait(1300)]);if(!live())return;
+
+  /* she makes each phrase happen */
+  if(!revision)for(const [i,p] of items.entries()){
+    s=fresh();const act=ACTS[p.id];act.set(s);cap=says(p);layout(cap);
+    s.g.classList.add('enter');SFX.whoosh();
+    await sleep(350);await speak(p);if(!live())return;
+    await interact(s,act,()=>speak(p));if(!live())return;
+    await Promise.all([act.go(s,true),sleep(250).then(()=>live()&&speak(p))]);if(!live())return;
+    await speak(p);await sleep(500);if(!live())return;
+    log('listen',p.id);step();
+    if(i%2===1){layout();fresh();await bubbles(live);if(!live())return}
   }
-  const quit=el('button',{class:'soft hold',onclick:home},'✕');
-  const picture=(p,extra='')=>[quit,el('div',{class:'hero '+extra},p.pic),el('p',{class:'phrase'},p.text)];
 
-  show(quit,el('div',{class:'hero bounce'},'🐘'));
-  await play('hello'); if(!live())return;
-
-  if(!revision)for(const p of items){
-    show(picture(p,'bounce'));
-    await play(p.id); await sleep(700); await play(p.id); if(!live())return;
-    log('listen',p.id);
-    await tap('Next ➜','big'); if(!live())return;
-  }
-
-  for(const p of shuffle(items)){
-    const other=shuffle(items.filter(x=>x!==p))[0];
-    const tries={n:0};
+  /* find it: two living pictures */
+  for(const [n,p] of shuffle(items).entries()){
+    const other=PAIRS.find(q=>q.includes(p)).find(q=>q!==p),wrong=revision&&n%2?pick(items.filter(q=>q!==p)):other;
+    s=fresh();cap=says(p);
+    const running=[];
     await new Promise(done=>{
-      const cards=shuffle([p,other]).map(c=>el('button',{class:'card','aria-label':c.text,onclick:async ev=>{
-        if(tries.done)return;
-        const b=ev.currentTarget;
-        if(c===p){tries.done=true;b.classList.add('yes','bounce');log('find',p.id,{first:tries.n===0});await play('well');done()}
-        else{tries.n++;b.classList.add('dim');await play('again');await play(p.id)}
-      }},c.pic));
-      show(quit,el('button',{class:'soft',onclick:()=>play(p.id)},'🔊 Hear again'),el('div',{class:'row'},cards));
-      (async()=>{await play('which');if(live())await play(p.id)})();
+      let tries=0,over=false;
+      const cards=shuffle([p,wrong]).map((c,i)=>{
+        const v=document.createElementNS(NS,'svg');v.setAttribute('viewBox','-260 -430 520 520');
+        v.innerHTML=`<rect x="-260" y="-430" width="520" height="520" fill="${i?'#ffe9a8':'#bfeaff'}"/><path d="M-260,-20 Q0,-56 260,-20 V100 H-260Z" fill="${i?'#ffc56b':'#8bd98f'}"/>`;
+        const box={};running.push(box);
+        (async()=>{while(live()&&!box.stop){box.s?.kill();const q=box.s=new Scene(v,true);ACTS[c.id].set(q);await q.wait(700+i*250);await ACTS[c.id].go(q);await q.wait(700)}})();
+        const b=el('button',{class:'card '+['pop','drop','swing'][n%3],'aria-label':c.text,onclick:async()=>{
+          if(over)return;
+          if(c===p){over=true;b.classList.add('yes');SFX.win();party();log('find',p.id,{first:tries===0});step();await play('well');await speak(p);done()}
+          else{tries++;SFX.boing();b.classList.remove('no');void b.offsetWidth;b.classList.add('no');await play('again');if(!over&&live())await speak(p)}}});
+        b.append(v);return b});
+      layout(cap,el('div',{class:'cards'},cards));ui.classList.add('veil');
+      (async()=>{await play('which');if(live()&&!over)await speak(p)})();
     });
-    await sleep(500); if(!live())return;
+    for(const r of running){r.stop=true;r.s?.kill()}
+    await sleep(350);if(!live())return;
   }
 
+  /* now you: she does it, a parent notes it */
   for(const p of items){
-    show(picture(p,'bounce'));
-    await play('you'); await play(p.id); if(!live())return;
-    const result=await new Promise(ok=>screen.append(el('p',{class:'muted'},'Parent: what did she do?'),
-      el('div',{class:'row'},
-        el('button',{onclick:()=>ok('did')},'⭐ Did it'),
-        el('button',{onclick:()=>ok('said')},'🌟 Said it'),
-        el('button',{class:'soft',onclick:()=>ok('later')},'Not yet'))));
-    if(!live())return;
-    log('do',p.id,{result});
-    if(result!=='later')await play('well');
+    cap=says(p);let ok;const result=new Promise(r=>ok=r);let stop=false;
+    layout(cap,el('div',{class:'parentbar'},el('span',{},'Parent: what did she do?'),
+      icon('star',{class:'did',onclick:()=>ok('did')},'Did it'),icon('star',{class:'said',onclick:()=>ok('said')},'Said it'),el('button',{class:'later',onclick:()=>ok('later')},'Not yet')));
+    (async()=>{while(live()&&!stop){const q=scene=(onTap=null,scene?.kill(),new Scene(board));ACTS[p.id].set(q);await q.wait(500);await ACTS[p.id].go(q,true);await q.wait(1600)}})();
+    await play('you');if(!live())return;await speak(p);
+    const r=await result;stop=true;if(!live())return;
+    log('do',p.id,{result:r});step();
+    if(r!=='later'){SFX.win();party(60);await play('well');if(!live())return;await sleep(300)}
   }
-
   log('session',null,{minutes:Math.max(1,Math.round((Date.now()-start)/6e4))});
-  show(el('div',{class:'hero bounce'},'🐘👋'),el('p',{class:'phrase'},'Bye bye!'));
-  await play('bye'); await sleep(2500); if(live())home();
+
+  /* the surprise egg: a new friend each time */
+  layout();s=fresh();
+  const fresher=Object.keys(SKINS).slice(1).filter(k=>!state.friends.includes(k)),who=pick(fresher.length?fresher:state.friends);
+  e=s.add('elly',new Actor('elly',-150,30,.8));const egg=s.add('egg',thing('egg',90,-420,1));SFX.whoosh();
+  await s.to(egg,{y:40},800,'bounce');SFX.thump();e.pose({rx:130,ry:-170,open:1},250);
+  await new Promise(done=>{let k=0;const crack=egg.q('.crack'),lines=['M-20,-170 l14,20 l-12,16 l20,16','M30,-150 l-14,24 l18,12 l-16,24','M-50,-110 l26,8 l6,22 l28,-6 l14,20'];
+    const hint=s.add('hint',thing('handhint',90,-60,1.15));s.each=()=>{hint.y=-60+Math.abs(Math.sin(now*4))*20;if(!k)egg.r=Math.sin(now*9)*Math.max(0,Math.sin(now*1.5))*7};
+    onTap=ev=>{if(!near(egg,ev))return false;if(k>2)return true;crack.insertAdjacentHTML('beforeend',`<path d="${lines[k]}"/>`);k++;SFX.crunch();hint.o=0;s.burst('star',90,-60,6);s.to(egg,{r:k%2?10:-10},80).then(()=>s.to(egg,{r:0},400,'bounce'));if(k===3)setTimeout(done,450);return true}});
+  if(!live())return;
+  egg.o=0;s.each=null;const pal=s.add('pal',new Actor(who,90,30,.2));SFX.win();party(80);s.burst('confetti',90,-60,24,1.4);
+  if(!state.friends.includes(who)){state.friends.push(who);save()}
+  await s.to(pal,{s:.75},600,'back');await Promise.all([pal.cheer(2),e.cheer(2)]);if(!live())return;
+  e.dance=pal.dance=1;for(let i=0;i<8;i++){SFX.note([0,2,4,5,4,2,4,0][i]);s.burst('note',rnd(-160,160),-280,2,.6);await s.wait(260)}
+  e.dance=pal.dance=0;for(const a of [e,pal])a.pose({rx:130,ry:-280,open:1},250);
+  await Promise.all([play('bye'),s.wait(2200)]);if(live())home();
 }
 
 /* parents */
@@ -168,7 +301,7 @@ function nextHint(){
 const panel=(title,...kids)=>el('section',{class:'panel'},el('h2',{},title),...kids);
 
 function parentArea(tab='progress'){
-  token++;
+  token++;clearPlay();document.body.classList.add('parents');
   if(typeof tab!=='string')tab='progress';
   const tabs=el('div',{class:'row'},
     [['progress','Progress'],['phrases','Phrases'],['voice',"Mum's voice"],['backup','Backup']].map(([k,l])=>el('button',{class:k===tab?'on':'soft',onclick:()=>{stopRec();parentArea(k)}},l)),
