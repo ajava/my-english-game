@@ -21,33 +21,46 @@ const PAIRS=[
 ];
 const LEVELS=[["Level 1: short action phrases",[0, 1, 2, 3, 4]],["Level 2: everyday actions with things",[5, 6, 7, 8, 9]],["Level 3: saying what she wants and feels",[10, 11, 12, 13]],["Level 4: longer sentences",[14, 15, 16, 17]]];
 const PHRASES=PAIRS.flat();
-const EXTRA=[['hello','Hello!'],['which','Which one is...'],['you','Now you!'],['well','Well done!'],['again',"Let's listen again."],['bye','Bye bye!']];
+const TALK={
+ 'Introduction (Mummy elephant speaks)':[['ihello','Hello! I am Mummy Elephant.'],['ibaby','This is my baby, Elly.'],['iplay','We want to play with you!'],['itouch','Touch Elly!'],['imagic','Wow! You did it! When you touch, something happens.'],['iready',"Are you ready? Let's go!"],['back',"Hello again! Let's play!"]],
+ 'In the game (Mummy speaks)':[['pops','Pop the bubbles!'],['find','Now, look at the pictures.'],['which','Which one is...'],['again',"Let's listen again."],['well','Well done!'],['you','Now you!'],['egg','A surprise! Tap the egg!'],['bye','Bye bye! See you soon!']],
+ 'Mummy answers her baby':[['hug','Come, give me a hug!'],['thanksb','Thank you, my baby!'],['mhere','Here you are, my dear!'],['mhelp','Mummy will help you!'],['mcan','Yes, you can!'],['mhappy','I am happy too!'],['mok',"That's okay!"]],
+ 'Baby answers (use a baby voice, or let your daughter say these!)':[['hibaby','Hi!'],['okay','Okay, Mummy!'],['coming','I am coming, Mummy!'],['gave','Here you are, Mummy!'],['thanks','Thank you, Mummy!'],['did','I did it, Mummy!'],['yummy','Yummy!'],['wow','Wow!'],['yay','Yay!']]
+};
+const EXTRA=Object.values(TALK).flat();
 const LINES=EXTRA.concat(PHRASES.map(p=>[p.id,p.text]));
 const TEXT=Object.fromEntries(LINES);
 
 /* storage */
 const load=()=>{try{return JSON.parse(localStorage.getItem('ema'))||null}catch{return null}};
 const state=load()||{pairs:[0],events:[],uses:{}};
+state.music??=true;
+/* no log is kept unless a parent turns it on; this empties the old one once */
+if(state.v!==3)Object.assign(state,{v:3,record:false,events:[],uses:{}});
 const save=()=>localStorage.setItem('ema',JSON.stringify(state));
 const dbp=new Promise((ok,no)=>{const r=indexedDB.open('ema',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function db(mode,fn){const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction('audio',mode),q=fn(t.objectStore('audio'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
 const getAudio=id=>db('readonly',s=>s.get(id));
 const putAudio=(id,v)=>db('readwrite',s=>s.put(v,id));
 const delAudio=id=>db('readwrite',s=>s.delete(id));
+save();
 navigator.storage?.persist?.();
 
 /* voice: Mum's recording, else the iPad's own voice */
 let hush=null;
 const voice=()=>{const v=speechSynthesis.getVoices();return v.find(x=>x.lang==='en-IN')||v.find(x=>x.lang==='en-GB')||v.find(x=>x.lang.startsWith('en'))};
-async function play(id){
-  unlock();hush?.();
+async function play(id,actor){
+  unlock();hush?.();music.duck(true);if(actor)actor.talk=1;
+  try{await voiceLine(id)}finally{if(actor)actor.talk=0;music.duck(false)}
+}
+async function voiceLine(id){
   try{
     const rec=await getAudio(id);
     if(rec){const buf=await ctx.decodeAudioData(rec.data.slice(0));
       return await new Promise(ok=>{const n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);n.onended=ok;n.start();hush=()=>{try{n.stop()}catch{}ok()};setTimeout(ok,buf.duration*1000+500)})}
   }catch(e){console.warn(e)}
   if(!window.speechSynthesis)return;
-  await new Promise(ok=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(TEXT[id].replace('...',''));u.voice=voice()||null;u.lang=u.voice?.lang||'en-IN';u.rate=.8;u.pitch=1.25;u.onend=u.onerror=ok;hush=()=>{speechSynthesis.cancel();ok()};speechSynthesis.speak(u);setTimeout(ok,3000)});
+  await new Promise(ok=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(TEXT[id].replace('...',''));u.voice=voice()||null;u.lang=u.voice?.lang||'en-IN';u.rate=.8;u.pitch=TALK_BABY.has(id)||BABY_SAYS.has(id)?1.9:1.1;u.onend=u.onerror=ok;hush=()=>{speechSynthesis.cancel();ok()};speechSynthesis.speak(u);setTimeout(ok,2200+TEXT[id].length*95)});
 }
 
 /* ui helpers */
@@ -58,7 +71,7 @@ function show(...kids){screen.replaceChildren(...kids.flat().filter(Boolean))}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const day=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const log=(type,id,extra={})=>{state.events.push({t:Date.now(),type,id,...extra});save()};
+const log=(type,id,extra={})=>{if(!state.record)return;state.events.push({t:Date.now(),type,id,...extra});save()};
 const ICON={
   play:'<svg viewBox="-50 -50 100 100"><path d="M-16,-27 Q-16,-34 -9,-31 L29,-6 Q36,0 29,6 L-9,31 Q-16,34 -16,27Z" fill="#fff"/></svg>',
   again:'<svg viewBox="-50 -50 100 100"><path d="M24,-14 A28,28 0 1 0 28,8" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M32,-34 V-8 H6Z" fill="#fff"/></svg>',
@@ -73,6 +86,7 @@ function resize(){const a=innerWidth/innerHeight,W=Math.max(560,620*a),H=W/a;for
 addEventListener('resize',resize);resize();
 const spark=new Scene(sky,true);
 function newWorld(i){world?.kill();world=new World(board,i);board.prepend(world.g);resize()}
+let toldStory=false;
 function clearPlay(){hush?.();onTap=null;scene?.kill();scene=null;ui.replaceChildren();ui.className=''}
 const party=(n=40)=>{const v=board.viewBox.baseVal;for(let i=0;i<4;i++)spark.burst('confetti',v.x+v.width*(i+.5)/4,v.y+v.height*.35,n/4,1.5)};
 
@@ -94,15 +108,16 @@ const SPOTS=[[-205,-6],[205,-6],[-130,-34],[130,-34],[-262,-40],[262,-40],[-70,-
 state.friends=state.friends||[];
 function home(){
   token++;clearPlay();document.body.classList.remove('parents');show();
-  newWorld(Math.floor(new Date().getHours()/6)===3?2:state.events.filter(e=>e.type==='session').length%THEMES.length);
+  newWorld(Math.floor(new Date().getHours()/6)===3?2:state.friends.length%THEMES.length);
   const s=scene=new Scene(board);
   [...state.friends].map((k,i)=>[k,i]).reverse().forEach(([k,i])=>s.add('f_'+k,new Actor(k,SPOTS[i][0],SPOTS[i][1],.4)));
-  const e=s.add('elly',new Actor('elly',0,14,.86));
+  const m=s.add('mum',new Actor('elly',-92,6,.98,'mum')),e=s.add('elly',new Actor('elly',104,22,.7,'baby'));
   (async()=>{await s.wait(400);for(;;){for(let i=0;i<3;i++){await e.pose({rx:140,ry:-270},240,'io');await e.pose({rx:100,ry:-290},240,'io')}await e.rest();await s.wait(6000)}})();
   let busy=false;
   onTap=ev=>{
     const t=ev.target.closest('[data-item]');if(!t||!s.g.contains(t))return false;
-    const a=s.n[t.dataset.item];if(a!==e){SFX.note();s.burst('heart',a.x,a.y-120,4,.6);if(!a.b){a.b=1;a.dance=1;s.wait(1400).then(()=>{a.dance=0;a.b=0})}return true}
+    const a=s.n[t.dataset.item];startMusic();if(a===m){if(!m.b){m.b=1;SFX.chime();s.burst('heart',0,-230,14);m.pose({rx:150,ry:-150,ht:9,eye:0,open:1},260);e.pose({lx:-120,ly:-170,ht:-9,eye:0},260);s.wait(1500).then(()=>{m.rest();e.rest();m.b=0})}return true}
+    if(a!==e){SFX.note();s.burst('heart',a.x,a.y-120,4,.6);if(!a.b){a.b=1;a.dance=1;s.wait(1400).then(()=>{a.dance=0;a.b=0})}return true}
     if(!busy){busy=true;tickle(s,e).then(()=>busy=false)}return true};
   let timer;const stop=()=>clearTimeout(timer);
   const learned=recent();
@@ -110,16 +125,18 @@ function home(){
     el('div',{class:'dock'},icon('play',{class:'round go','aria-label':'Play',onclick:()=>session(false)}),
       learned.length>2?icon('again',{class:'round rev','aria-label':'Revision game',onclick:()=>session(true)}):null));
 }
-const recent=()=>[...new Set(state.events.filter(e=>e.type==='listen'&&Date.now()-e.t<7*864e5&&TEXT[e.id]).map(e=>e.id))];
+/* the pairs she is learning, for the revision game */
+const recent=()=>state.pairs.flatMap(i=>PAIRS[i]).map(p=>p.id);
+const startMusic=()=>{if(state.music)music.start()};
 /* tickle Elly: something different each time */
 let lastTickle=-1;
 async function tickle(s,e){
   let k;do k=Math.floor(Math.random()*5);while(k===lastTickle);lastTickle=k;
   if(k===0){SFX.giggle();e.pose({eye:0,open:1},120);for(let i=0;i<6;i++)await e.pose({r:i%2?6:-6},90,'io');await e.rest()}
-  if(k===1){await e.pose({tx:10,ty:-75,eye:0},300);await s.wait(250);SFX.trumpet();for(let i=0;i<5;i++){s.burst('bubble',e.x+rnd(-10,30),-330,5);await s.wait(110)}await e.rest()}
+  if(k===1){await e.pose({tx:10,ty:-75,eye:0},300);await s.wait(250);SFX.trumpet();for(let i=0;i<5;i++){s.burst('bubble',e.x+rnd(-10,30),-280,5);await s.wait(110)}await e.rest()}
   if(k===2){SFX.boing();await e.cheer(2)}
-  if(k===3){SFX.whoosh();s.to(e,{y:e.y-120},380,'out').then(()=>s.to(e,{y:14},380,'in'));await s.to(e,{r:360},760,'io');e.r=0;SFX.thump();s.burst('star',0,10,14);await e.pose({sq:.8},80);await e.pose({sq:1},400,'bounce')}
-  if(k===4){e.pose({lx:-24,ly:-250,rx:24,ry:-250,eye:0},260);await s.wait(1000);SFX.boing();s.burst('heart',0,-230,14);await e.pose({lx:-130,ly:-250,rx:130,ry:-250,eye:1,open:1},220);await s.wait(700);await e.rest()}
+  if(k===3){SFX.whoosh();s.to(e,{y:e.y-120},380,'out').then(()=>s.to(e,{y:22},380,'in'));await s.to(e,{r:360},760,'io');e.r=0;SFX.thump();s.burst('star',e.x,10,14);await e.pose({sq:.8},80);await e.pose({sq:1},400,'bounce')}
+  if(k===4){e.pose({lx:-24,ly:-250,rx:24,ry:-250,eye:0},260);await s.wait(1000);SFX.boing();s.burst('heart',e.x,-190,14);await e.pose({lx:-130,ly:-250,rx:130,ry:-250,eye:1,open:1},220);await s.wait(700);await e.rest()}
 }
 
 /* ---------- one phrase, waiting for her finger ---------- */
@@ -147,7 +164,7 @@ function interact(s,act,again){
       if(t.rub&&lastP){idle=0;const i=s.n[t.tool];i.x=p.x;i.y=p.y;const d=Math.hypot(p.x-lastP.x,p.y-lastP.y);
         if(Math.hypot(p.x-t.at[0],p.y-t.at[1])<140){const b=Math.floor(rub/45);rub+=d;if(Math.floor(rub/45)>b){s.burst(t.fx,p.x,p.y,3,.6);SFX[b%2?'pop':'splash']()}if(rub>560)finish()}lastP=p}};
     const drop=()=>{lastP=null;if(!drag||over)return;const d=drag;drag=null;const g=goal(),m=middle(s,d.i);
-      if(Math.hypot(g.x-m.x,g.y-m.y)<130||++fails>1)return finish();SFX.boing();s.to(d.i,{x:d.x0,y:d.y0},420,'back')};
+      if(Math.hypot(g.x-m.x,g.y-m.y)<130||++fails>1)return finish();SFX.uhoh();s.to(d.i,{x:d.x0,y:d.y0},420,'back')};
     addEventListener('pointermove',move);addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
     onTap=e=>{
       const p=s.point(e.clientX,e.clientY);
@@ -192,27 +209,54 @@ async function session(revision){
   const step=()=>{dots.children[doneSteps++]?.classList.add('on')};
   const quit=el('button',{class:'corner x','aria-label':'Close',onclick:home},'✕');
   const says=p=>{const c=el('button',{class:'caption','aria-label':'Hear again',onclick:()=>speak(p)});c.innerHTML=ICON.ear;c.append(el('span',{},p.text));return c};
-  let cap=null;const speak=async p=>{cap?.classList.remove('talk');void cap?.offsetWidth;cap?.classList.add('talk');await play(p.id)};
+  let cap=null;const speak=async (p,who)=>{cap?.classList.remove('talk');void cap?.offsetWidth;cap?.classList.add('talk');await play(p.id,who)};
   const layout=(...k)=>{ui.className='';ui.replaceChildren(quit,dots,...k.filter(Boolean))};
   const fresh=()=>{onTap=null;scene?.kill();return scene=new Scene(board)};
 
-  /* hello */
-  layout();let s=fresh();let e=s.add('elly',new Actor('elly',-420,30,.85));
-  await e.walkTo(0,1500);if(!live())return;e.pose({rx:130,ry:-280,open:1},250);e.dance=.5;await Promise.all([play('hello'),s.wait(1300)]);if(!live())return;
+  const reply=(id,q)=>{if(!id)return;const baby=TALK_BABY.has(id),c=says({id,text:TEXT[id]});c.classList.add(baby?'baby':'mum');cap?.replaceWith(c);cap=c;c.classList.add('talk');return play(id,q?.n[baby?'elly':'mum'])};
+  const W=()=>board.viewBox.baseVal.width;
+
+  /* Mummy Elephant and Elly introduce themselves; the long way once each time the app is opened */
+  startMusic();layout();
+  let s=fresh();
+  const m=s.add('mum',new Actor('elly',-520,20,1,'mum')),e=s.add('elly',new Actor('elly',-640,34,.7,'baby'));
+  const line=async(id,q=s)=>{if(!live())return;const c=says({id,text:TEXT[id]});c.classList.add(TALK_BABY.has(id)?'baby':'mum');layout(c,skip);c.classList.add('talk');await play(id,q.n[TALK_BABY.has(id)?'elly':'mum'])};
+  let skipped=false;const skip=icon('play',{class:'skip','aria-label':'Skip',onclick:()=>{skipped=true;hush?.();skipNow()}});
+  let skipNow;const skipping=new Promise(r=>skipNow=r);
+  await Promise.race([skipping,(async()=>{
+    const go=()=>live()&&!skipped;
+    m.walkTo(-105,1500);await e.walkTo(125,1900);if(!go())return;
+    m.pose({rx:130,ry:-290,open:1},250);e.pose({rx:130,ry:-280,open:1},250);
+    if(toldStory){await line('back');return}
+    await line('ihello');if(!go())return;await m.rest();
+    m.pose({rx:170,ry:-190},300);await line('ibaby');if(!go())return;
+    e.hop(70);await line('hibaby');if(!go())return;m.rest();
+    m.dance=e.dance=.7;await line('iplay');m.dance=e.dance=0;if(!go())return;
+    e.rest();line('itouch');
+    await interact(s,{touch:{tap:'elly'}},()=>line('itouch'));if(!go())return;
+    SFX.wow();party(60);s.burst('star',e.x,-160,18);await tickle(s,e);if(!go())return;
+    m.pose({lx:-120,ly:-260,rx:120,ry:-260},250);await line('imagic');if(!go())return;
+    m.rest();await line('iready');if(!go())return;await Promise.all([m.cheer(1),e.cheer(1)]);
+  })()]);
+  toldStory=true;if(!live())return;
 
   /* she makes each phrase happen */
   if(!revision)for(const [i,p] of items.entries()){
-    s=fresh();const act=ACTS[p.id];act.set(s);cap=says(p);layout(cap);
+    s=fresh();const act=ACTS[p.id];stageScene(s,p.id);frame(s,W());cap=says(p);cap.classList.add(BABY_SAYS.has(p.id)?'baby':'mum');layout(cap);
+    const who=s.n[BABY_SAYS.has(p.id)?'elly':'mum'],tell=()=>{if(who===s.n.mum)gesture(who,p.id);return speak(p,who)},[first,then]=ANSWERS[p.id];
     s.g.classList.add('enter');SFX.whoosh();
-    await sleep(350);await speak(p);if(!live())return;
-    await interact(s,act,()=>speak(p));if(!live())return;
-    await Promise.all([act.go(s,true),sleep(250).then(()=>live()&&speak(p))]);if(!live())return;
-    await speak(p);await sleep(500);if(!live())return;
+    await sleep(350);await tell();if(!live())return;
+    await interact(s,act,tell);if(!live())return;
+    await Promise.all([act.go(s,true),sleep(200).then(()=>live()&&reply(first,s))]);if(!live())return;
+    SFX.wow();party(30);if(!['come','hand','sad','stop','walk','give'].includes(p.id))s.n.mum.cheer(1);await sleep(1000);if(!live())return;
+    cap.replaceWith(cap=says(p));cap.classList.add(who===s.n.mum?'mum':'baby');await speak(p,who);if(!live())return;
+    await reply(then,s);await sleep(500);if(!live())return;
     log('listen',p.id);step();
-    if(i%2===1){layout();fresh();await bubbles(live);if(!live())return}
+    if(i%2===1){layout();fresh();play('pops');await bubbles(live);if(!live())return}
   }
 
   /* find it: two living pictures */
+  layout();fresh();await play('find');if(!live())return;
   for(const [n,p] of shuffle(items).entries()){
     const other=PAIRS.find(q=>q.includes(p)).find(q=>q!==p),wrong=revision&&n%2?pick(items.filter(q=>q!==p)):other;
     s=fresh();cap=says(p);
@@ -223,11 +267,11 @@ async function session(revision){
         const v=document.createElementNS(NS,'svg');v.setAttribute('viewBox','-260 -430 520 520');
         v.innerHTML=`<rect x="-260" y="-430" width="520" height="520" fill="${i?'#ffe9a8':'#bfeaff'}"/><path d="M-260,-20 Q0,-56 260,-20 V100 H-260Z" fill="${i?'#ffc56b':'#8bd98f'}"/>`;
         const box={};running.push(box);
-        (async()=>{while(live()&&!box.stop){box.s?.kill();const q=box.s=new Scene(v,true);ACTS[c.id].set(q);await q.wait(700+i*250);await ACTS[c.id].go(q);await q.wait(700)}})();
+        (async()=>{while(live()&&!box.stop){box.s?.kill();const q=box.s=new Scene(v,true);stageScene(q,c.id);frame(q,530);await q.wait(700+i*250);await ACTS[c.id].go(q);await q.wait(700)}})();
         const b=el('button',{class:'card '+['pop','drop','swing'][n%3],'aria-label':c.text,onclick:async()=>{
           if(over)return;
-          if(c===p){over=true;b.classList.add('yes');SFX.win();party();log('find',p.id,{first:tries===0});step();await play('well');await speak(p);done()}
-          else{tries++;SFX.boing();b.classList.remove('no');void b.offsetWidth;b.classList.add('no');await play('again');if(!over&&live())await speak(p)}}});
+          if(c===p){over=true;b.classList.add('yes');SFX.wow();party(70);log('find',p.id,{first:tries===0});step();await sleep(900);await play('well');await speak(p);done()}
+          else{tries++;SFX.uhoh();b.classList.remove('no');void b.offsetWidth;b.classList.add('no');await sleep(650);await play('again');if(!over&&live())await speak(p)}}});
         b.append(v);return b});
       layout(cap,el('div',{class:'cards'},cards));ui.classList.add('veil');
       (async()=>{await play('which');if(live()&&!over)await speak(p)})();
@@ -241,29 +285,30 @@ async function session(revision){
     cap=says(p);let ok;const result=new Promise(r=>ok=r);let stop=false;
     layout(cap,el('div',{class:'parentbar'},el('span',{},'Parent: what did she do?'),
       icon('star',{class:'did',onclick:()=>ok('did')},'Did it'),icon('star',{class:'said',onclick:()=>ok('said')},'Said it'),el('button',{class:'later',onclick:()=>ok('later')},'Not yet')));
-    (async()=>{while(live()&&!stop){const q=scene=(onTap=null,scene?.kill(),new Scene(board));ACTS[p.id].set(q);await q.wait(500);await ACTS[p.id].go(q,true);await q.wait(1600)}})();
+    (async()=>{while(live()&&!stop){const q=scene=(onTap=null,scene?.kill(),new Scene(board));stageScene(q,p.id);frame(q,W());await q.wait(500);await ACTS[p.id].go(q,true);await q.wait(1600)}})();
     await play('you');if(!live())return;await speak(p);
     const r=await result;stop=true;if(!live())return;
     log('do',p.id,{result:r});step();
-    if(r!=='later'){SFX.win();party(60);await play('well');if(!live())return;await sleep(300)}
+    if(r==='later'){SFX.uhoh();await sleep(800)}
+    else{SFX.wow();party(70);await sleep(900);await play('well');if(!live())return;await sleep(300)}
   }
   log('session',null,{minutes:Math.max(1,Math.round((Date.now()-start)/6e4))});
 
   /* the surprise egg: a new friend each time */
   layout();s=fresh();
   const fresher=Object.keys(SKINS).slice(1).filter(k=>!state.friends.includes(k)),who=pick(fresher.length?fresher:state.friends);
-  e=s.add('elly',new Actor('elly',-150,30,.8));const egg=s.add('egg',thing('egg',90,-420,1));SFX.whoosh();
-  await s.to(egg,{y:40},800,'bounce');SFX.thump();e.pose({rx:130,ry:-170,open:1},250);
+  s.g.setAttribute('transform','translate(12,4) scale(.87)');const bm=s.add('mum',new Actor('elly',-190,14,.86,'mum')),b=s.add('elly',new Actor('elly',-62,40,.58,'baby'));const egg=s.add('egg',thing('egg',130,-420,1));SFX.whoosh();
+  await s.to(egg,{y:40},800,'bounce');SFX.thump();b.pose({rx:130,ry:-170,open:1},250);play('egg',bm);
   await new Promise(done=>{let k=0;const crack=egg.q('.crack'),lines=['M-20,-170 l14,20 l-12,16 l20,16','M30,-150 l-14,24 l18,12 l-16,24','M-50,-110 l26,8 l6,22 l28,-6 l14,20'];
-    const hint=s.add('hint',thing('handhint',90,-60,1.15));s.each=()=>{hint.y=-60+Math.abs(Math.sin(now*4))*20;if(!k)egg.r=Math.sin(now*9)*Math.max(0,Math.sin(now*1.5))*7};
-    onTap=ev=>{if(!near(egg,ev))return false;if(k>2)return true;crack.insertAdjacentHTML('beforeend',`<path d="${lines[k]}"/>`);k++;SFX.crunch();hint.o=0;s.burst('star',90,-60,6);s.to(egg,{r:k%2?10:-10},80).then(()=>s.to(egg,{r:0},400,'bounce'));if(k===3)setTimeout(done,450);return true}});
+    const hint=s.add('hint',thing('handhint',130,-60,1.15));s.each=()=>{hint.y=-60+Math.abs(Math.sin(now*4))*20;if(!k)egg.r=Math.sin(now*9)*Math.max(0,Math.sin(now*1.5))*7};
+    onTap=ev=>{if(!near(egg,ev))return false;if(k>2)return true;crack.insertAdjacentHTML('beforeend',`<path d="${lines[k]}"/>`);k++;SFX.crunch();hint.o=0;s.burst('star',130,-60,6);s.to(egg,{r:k%2?10:-10},80).then(()=>s.to(egg,{r:0},400,'bounce'));if(k===3)setTimeout(done,450);return true}});
   if(!live())return;
-  egg.o=0;s.each=null;const pal=s.add('pal',new Actor(who,90,30,.2));SFX.win();party(80);s.burst('confetti',90,-60,24,1.4);
+  egg.o=0;s.each=null;const pal=s.add('pal',new Actor(who,130,34,.2));SFX.wow();party(80);s.burst('confetti',130,-60,24,1.4);
   if(!state.friends.includes(who)){state.friends.push(who);save()}
-  await s.to(pal,{s:.75},600,'back');await Promise.all([pal.cheer(2),e.cheer(2)]);if(!live())return;
-  e.dance=pal.dance=1;for(let i=0;i<8;i++){SFX.note([0,2,4,5,4,2,4,0][i]);s.burst('note',rnd(-160,160),-280,2,.6);await s.wait(260)}
-  e.dance=pal.dance=0;for(const a of [e,pal])a.pose({rx:130,ry:-280,open:1},250);
-  await Promise.all([play('bye'),s.wait(2200)]);if(live())home();
+  await s.to(pal,{s:.62},600,'back');await Promise.all([pal.cheer(2),b.cheer(2),bm.cheer(2)]);if(!live())return;
+  bm.dance=b.dance=pal.dance=1;for(let i=0;i<8;i++){SFX.note([0,2,4,5,4,2,4,0][i]);s.burst('note',rnd(-160,160),-280,2,.6);await s.wait(260)}
+  bm.dance=b.dance=pal.dance=0;for(const a of [bm,b,pal])a.pose({rx:130,ry:-280,open:1},250);
+  await Promise.all([play('bye',bm),s.wait(2200)]);if(live())home();
 }
 
 /* parents */
@@ -301,12 +346,13 @@ function nextHint(){
 const panel=(title,...kids)=>el('section',{class:'panel'},el('h2',{},title),...kids);
 
 function parentArea(tab='progress'){
-  token++;clearPlay();document.body.classList.add('parents');
+  token++;clearPlay();music.stop();document.body.classList.add('parents');
   if(typeof tab!=='string')tab='progress';
   const tabs=el('div',{class:'row'},
-    [['progress','Progress'],['phrases','Phrases'],['voice',"Mum's voice"],['backup','Backup']].map(([k,l])=>el('button',{class:k===tab?'on':'soft',onclick:()=>{stopRec();parentArea(k)}},l)),
+    [['progress','Progress'],['phrases','Phrases'],['voice',"Mum's voice"],['settings','Settings']].map(([k,l])=>el('button',{class:k===tab?'on':'soft',onclick:()=>{stopRec();parentArea(k)}},l)),
     el('button',{onclick:()=>{stopRec();home()}},'Done'));
-  if(tab==='progress')show(tabs,
+  if(tab==='progress'&&!state.record)show(tabs,panel('Nothing is being logged',el('div',{},'The log is empty and stays empty while you test. Turn on "Record her progress" in Settings when she starts for real.')));
+  if(tab==='progress'&&state.record)show(tabs,
     [['Today',1],['Last 7 days',7],['Last 30 days',30]].map(([t,d])=>panel(t,summary(d).map(s=>el('div',{},s)))),
     panel('Next step',el('div',{},nextHint())),
     panel('Each phrase',PHRASES.filter(p=>state.pairs.some(i=>PAIRS[i].includes(p))).map(p=>el('div',{class:'line'},el('span',{},p.text+': '+stage(p.id)),
@@ -316,7 +362,12 @@ function parentArea(tab='progress'){
     LEVELS.map(([name,ids])=>panel(name,ids.map(i=>el('div',{class:'line'},el('span',{},PAIRS[i][0].text+' / '+PAIRS[i][1].text),
       el('button',{class:state.pairs.includes(i)?'on':'soft',onclick:()=>{const at=state.pairs.indexOf(i);if(at<0)state.pairs.push(i);else if(state.pairs.length>1)state.pairs.splice(at,1);save();parentArea('phrases')}},state.pairs.includes(i)?'✓ Learning':'Add'))))));
   if(tab==='voice')voiceTab(tabs);
-  if(tab==='backup')show(tabs,panel('Keep a copy',
+  const toggle=(k,on,off)=>el('button',{class:state[k]?'on':'soft',onclick:()=>{state[k]=!state[k];save();parentArea('settings')}},state[k]?on:off);
+  if(tab==='settings')show(tabs,
+    panel('Sound and log',el('div',{class:'line'},el('span',{},'Background music'),toggle('music','On','Off')),
+      el('div',{class:'line'},el('span',{},'Record her progress'),toggle('record','On','Off')),
+      el('div',{class:'line'},el('span',{},'Empty the log'),el('button',{class:'soft',onclick:e=>{const b=e.currentTarget;if(b.dataset.sure){state.events=[];state.uses={};save();b.textContent='Emptied'}else{b.dataset.sure=1;b.textContent='Tap again to empty'}}},'Empty'))),
+    panel('Keep a copy',
     el('div',{class:'muted'},'The backup holds her progress and the recordings. Keep it private.'),
     el('div',{class:'row'},el('button',{onclick:backup},'Save backup'),
       el('label',{},'Restore: ',el('input',{type:'file',accept:'.json,application/json',onchange:restore})))));
@@ -329,25 +380,26 @@ async function voiceTab(tabs){
   const me=token;
   const have=new Set(await db('readonly',s=>s.getAllKeys()));
   if(me!==token)return;
-  const row=([id,text])=>el('div',{class:'line'},el('strong',{},text),el('span',{class:'row'},
+  const row=([id,text,by])=>el('div',{class:'line'},el('span',{},el('strong',{},text),by?el('span',{class:'by'},by):null),el('span',{class:'row'},
       el('button',{class:have.has(id)?'soft':'',onclick:e=>record(id,e.currentTarget)},have.has(id)?'Record again':'● Record'),
       have.has(id)?el('button',{class:'soft',onclick:()=>play(id)},'▶'):null,
       have.has(id)?el('button',{class:'soft','aria-label':'Delete',onclick:async()=>{await delAudio(id);parentArea('voice')}},'🗑'):null));
   const y=scrollY;
   show(tabs,panel(`Read each line aloud (${have.size} of ${LINES.length} recorded)`,
-    el('div',{class:'muted'},'Quiet room. Tap Record, read the line warmly, tap Stop. Say her name with the Hello and Bye lines. Record level by level; there is no need to do all at once. Lines not recorded use the iPad voice.'),
-    EXTRA.map(row)),
-    LEVELS.map(([name,ids])=>panel(name,ids.flatMap(i=>PAIRS[i]).map(p=>row([p.id,p.text])))));
+    el('div',{class:'muted'},'Quiet room. Tap Record, read the line warmly, tap Stop. Start with the introduction, then one level at a time; there is no need to do all at once. You are the voice of the mummy animal. Lines not recorded use the iPad voice.'),
+    ),Object.entries(TALK).map(([name,ls])=>panel(name,ls.map(row))),
+    LEVELS.map(([name,ids])=>panel(name,ids.flatMap(i=>PAIRS[i]).map(p=>row([p.id,p.text,BABY_SAYS.has(p.id)?'baby says':'Mummy says'])))));
   scrollTo(0,y);
 }
 async function record(id,btn){
   if(recorder&&recorder.state!=='inactive'){recorder.stop();return}
   let stream;
+  if(navigator.audioSession)navigator.audioSession.type='play-and-record';
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
   catch{alert('Please allow the microphone, then try again.');return}
   const chunks=[], r=recorder=new MediaRecorder(stream);
   r.ondataavailable=e=>chunks.push(e.data);
-  r.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:r.mimeType});
+  r.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());if(navigator.audioSession)navigator.audioSession.type='playback';const blob=new Blob(chunks,{type:r.mimeType});
     if(blob.size)await putAudio(id,{type:blob.type,data:await blob.arrayBuffer()});
     if(btn.isConnected)parentArea('voice')};
   r.start(); btn.textContent='■ Stop'; btn.className='rec';

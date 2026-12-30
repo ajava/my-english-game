@@ -29,6 +29,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 @keyframes beat{50%{transform:scale(1.09)}}
 .caption{display:flex;align-items:center;gap:12px;padding:8px 28px 8px 16px;border-radius:99px;background:#fff;box-shadow:0 6px 0 #0002;font-size:clamp(25px,4.4vw,42px);font-weight:800;max-width:calc(100vw - 150px);text-align:left;line-height:1.15}
 .caption svg{width:44px;height:44px;flex:none;color:#ff5f7e}
+.caption.mum{box-shadow:0 6px 0 #0002,inset 0 0 0 5px #b388ff}.caption.baby{box-shadow:0 6px 0 #0002,inset 0 0 0 5px #ffb340}.caption.mum svg{color:#9a63f5}.caption.baby svg{color:#f08c1a}
+.skip{position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;padding:0;border-radius:50%;background:#33304a55}
+.by{color:#66627a;font-size:14px;margin-left:10px}
 .caption.talk{animation:talk .7s ease-out}
 @keyframes talk{25%{transform:scale(1.13) rotate(-2deg)}55%{transform:scale(.97) rotate(1.5deg)}}
 .cards{flex:1;display:flex;flex-wrap:wrap;gap:4vmin;align-items:center;align-content:center;justify-content:center}

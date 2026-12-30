@@ -6,7 +6,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.len
 
 /* ---------- sound effects, made on the fly ---------- */
 let ctx;
-function unlock(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!=='running')ctx.resume()}
+function unlock(){if(!ctx&&navigator.audioSession)navigator.audioSession.type='playback';ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!=='running')ctx.resume()}
 function tone(f0,f1,dur,type='sine',vol=.16,when=0){
   if(!ctx)return;const t=ctx.currentTime+when,o=ctx.createOscillator(),g=ctx.createGain();
   o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
@@ -17,6 +17,7 @@ function noise(dur,freq,vol=.12,when=0){
   for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
   const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=freq;g.gain.value=vol;
   s.connect(f).connect(g).connect(ctx.destination);s.start(t)}
+const clap=when=>{for(let i=0;i<16;i++)noise(.05,rnd(1100,2300),.13,when+i*.075+rnd(0,.05))};
 const SCALE=[523,587,659,784,880,1047,1175,1319];
 const SFX={
   pop:()=>tone(rnd(500,700),1300,.1,'sine',.2),
@@ -29,10 +30,33 @@ const SFX={
   thump:()=>tone(150,60,.18,'sine',.35),
   crunch:()=>[0,.13,.26].forEach(t=>noise(.09,1500,.35,t)),
   trumpet:()=>{tone(330,620,.18,'sawtooth',.05);tone(620,480,.4,'sawtooth',.05,.17)},
+  uhoh:()=>pick([()=>{tone(440,415,.22,'sine',.16);tone(330,300,.38,'sine',.16,.27)},()=>{tone(300,170,.4,'triangle',.16);tone(170,230,.25,'sine',.12,.42)},()=>[523,466,392].forEach((f,i)=>tone(f,f*.97,.22,'triangle',.13,i*.17))])(),
+  wow:()=>pick([
+    ()=>{[0,0,0,2,4,7].forEach((n,i)=>tone(SCALE[n],SCALE[n],i>4?.7:.2,'triangle',.18,[0,.12,.24,.38,.54,.72][i]));clap(.75)},
+    ()=>{for(let i=0;i<12;i++)tone(700+i*140,760+i*140,.14,'sine',.1,i*.055);[0,2,4,7].forEach(n=>tone(SCALE[n],SCALE[n],.9,'triangle',.09,.7));clap(.7)},
+    ()=>{tone(300,900,.4,'sine',.2);tone(900,420,.5,'sine',.2,.4);[2,4,7].forEach((n,i)=>tone(SCALE[n],SCALE[n],.6,'triangle',.14,.95+i*.1));clap(.95)},
+    ()=>{SFX.trumpet();[4,5,7].forEach((n,i)=>tone(SCALE[n],SCALE[n],.5,'triangle',.16,.62+i*.13));clap(.8)}])(),
   giggle:()=>[0,.11,.22,.33].forEach((t,i)=>tone(700+i*60,980+i*60,.09,'sine',.15,t)),
   skid:()=>tone(900,320,.35,'triangle',.08),
   step:()=>tone(210,130,.06,'sine',.12)
 };
+
+/* a soft music box tune, quieter while someone talks */
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11},hz=n=>440*2**((SEMI[n[0]]+12*(+n[1]+1)-69)/12);
+const TUNE_A='E5 . G5 . A5 . G5 . E5 . . . C5 . . . D5 . E5 . G5 . E5 . D5 . . . . . . . E5 . G5 . A5 . C6 . A5 . . . G5 . . . E5 . D5 . C5 . D5 . C5 . . . . . . .'.split(' ');
+const TUNE_B='A5 . A5 . G5 . A5 . C6 . . . A5 . . . G5 . G5 . E5 . G5 . A5 . . . . . . . F5 . A5 . G5 . E5 . D5 . . . E5 . . . G5 . E5 . D5 . E5 . D5 . . . G4 . . .'.split(' ');
+const CH={C:['C3','G3','E4'],F:['F3','C4','A4'],G:['G3','D4','B4'],A:['A3','E4','C5']},BASS_A='CCGGCFGC',BASS_B='FFCAFGCG';
+const music={on:false,step:0,next:0,bus:null,
+  start(){if(this.on||!ctx)return;this.on=true;if(!this.bus){this.bus=ctx.createGain();this.bus.connect(ctx.destination)}this.bus.gain.setTargetAtTime(1,ctx.currentTime,.4);this.next=ctx.currentTime+.1;this.timer=setInterval(()=>this.fill(),120)},
+  stop(){if(!this.on)return;this.on=false;clearInterval(this.timer);this.bus.gain.setTargetAtTime(0,ctx.currentTime,.15)},
+  duck(q){if(this.on)this.bus.gain.setTargetAtTime(q?.22:1,ctx.currentTime,q?.08:.5)},
+  pluck(f,t,d,v,type){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(this.bus);o.start(t);o.stop(t+d+.05)},
+  fill(){if(ctx.state!=='running')return;if(this.next<ctx.currentTime)this.next=ctx.currentTime+.05;
+    while(this.next<ctx.currentTime+.4){const i=this.step%256,b=Math.floor(i/64)===2,k=i%64,n=(b?TUNE_B:TUNE_A)[k];
+      if(n!=='.'){this.pluck(hz(n),this.next,.9,.045,'sine');this.pluck(hz(n)*2,this.next,.35,.012,'sine')}
+      if(k%2===0){const c=CH[(b?BASS_B:BASS_A)[Math.floor(k/8)]];this.pluck(hz(c[[0,1,2,1][(k/2)%4]]),this.next,.5,.022,'triangle')}
+      this.step++;this.next+=.27}}};
+document.addEventListener('visibilitychange',()=>{if(!ctx)return;if(document.hidden){ctx.suspend();window.speechSynthesis?.cancel()}else ctx.resume()});
 
 /* ---------- one clock for everything ---------- */
 const EASE={out:t=>1-(1-t)**3,io:t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,lin:t=>t,in:t=>t*t,
@@ -105,15 +129,15 @@ class Thing{
 /* ---------- characters: one puppet, many animals ---------- */
 const SKINS={
   elly:{c:'#93abe0',d:'#7890cc',in:'#ffc2d1',ears:'elephant',cloth:'#ff9f43',b:'#ffd93d'},
-  bunny:{c:'#fff3ea',d:'#ead7cb',in:'#ffc2d1',ears:'long',cloth:'#5cc8a8',b:'#fff'},
-  bear:{c:'#b97f51',d:'#96623a',in:'#f2cfa3',ears:'round',cloth:'#ff6b6b',b:'#ffd93d',muzzle:'#f2cfa3'},
-  cat:{c:'#ffb25b',d:'#e8923a',in:'#ffe0c2',ears:'tri',cloth:'#4ea8de',b:'#fff',muzzle:'#fff1e0',whisk:1},
-  panda:{c:'#ffffff',d:'#4a4a5a',in:'#4a4a5a',ears:'round',cloth:'#7ac74f',b:'#ffd93d',limb:'#4a4a5a',patch:'#4a4a5a'},
-  frog:{c:'#7ed069',d:'#59ad48',in:'#d6f5c4',ears:'frog',cloth:'#ffcf3f',b:'#ff6b6b'},
-  lion:{c:'#ffcf6b',d:'#eab04a',in:'#fff0cc',ears:'mane',cloth:'#a78bfa',b:'#ffd93d',muzzle:'#fff0cc'},
-  fox:{c:'#ff8552',d:'#e0683a',in:'#fff',ears:'tri',cloth:'#38b6a3',b:'#ffd93d',muzzle:'#ffffff'},
-  monkey:{c:'#a9745a',d:'#8a5a43',in:'#ffd9b8',ears:'side',cloth:'#ffd93d',b:'#ff6b6b',muzzle:'#ffd9b8'},
-  chick:{c:'#ffe066',d:'#f5c93c',in:'#ff9f43',ears:'tuft',cloth:'#ff8fc7',b:'#fff',beak:1}
+  bunny:{dress:'#ff8fc7',c:'#fff3ea',d:'#ead7cb',in:'#ffc2d1',ears:'long',cloth:'#5cc8a8',b:'#fff'},
+  bear:{dress:'#ffb703',c:'#b97f51',d:'#96623a',in:'#f2cfa3',ears:'round',cloth:'#ff6b6b',b:'#ffd93d',muzzle:'#f2cfa3'},
+  cat:{dress:'#4ecdc4',c:'#ffb25b',d:'#e8923a',in:'#ffe0c2',ears:'tri',cloth:'#4ea8de',b:'#fff',muzzle:'#fff1e0',whisk:1},
+  panda:{dress:'#ff8fc7',c:'#ffffff',d:'#4a4a5a',in:'#4a4a5a',ears:'round',cloth:'#7ac74f',b:'#ffd93d',limb:'#4a4a5a',patch:'#4a4a5a'},
+  frog:{dress:'#ff9f43',c:'#7ed069',d:'#59ad48',in:'#d6f5c4',ears:'frog',cloth:'#ffcf3f',b:'#ff6b6b'},
+  lion:{dress:'#5cc8ff',c:'#ffcf6b',d:'#eab04a',in:'#fff0cc',ears:'mane',cloth:'#a78bfa',b:'#ffd93d',muzzle:'#fff0cc'},
+  fox:{dress:'#a78bfa',c:'#ff8552',d:'#e0683a',in:'#fff',ears:'tri',cloth:'#38b6a3',b:'#ffd93d',muzzle:'#ffffff'},
+  monkey:{dress:'#ff7b93',c:'#a9745a',d:'#8a5a43',in:'#ffd9b8',ears:'side',cloth:'#ffd93d',b:'#ff6b6b',muzzle:'#ffd9b8'},
+  chick:{dress:'#7ac74f',c:'#ffe066',d:'#f5c93c',in:'#ff9f43',ears:'tuft',cloth:'#ff8fc7',b:'#fff',beak:1}
 };
 const EARS={
   elephant:k=>['l','r'].map(s=>{const m=s==='l'?-1:1;return `<g class="ear${s}"><ellipse cx="${m*88}" cy="-6" rx="60" ry="70" fill="${k.d}"/><ellipse cx="${m*90}" cy="-2" rx="42" ry="52" fill="${k.in}"/></g>`}).join(''),
@@ -127,20 +151,22 @@ const EARS={
 };
 const REST={r:0,by:0,hd:0,ht:0,lx:-104,ly:-100,rx:104,ry:-100,flx:-42,fly:-12,frx:42,fry:-12,tx:22,ty:70,mood:1,open:0,eye:1,walk:0,sq:1,dance:0};
 class Actor{
-  constructor(skin='elly',x=0,y=0,s=.85){
-    const k=SKINS[skin];this.k=k;this.skin=skin;Object.assign(this,REST,{x,y,s,o:1});this.ph=rnd(0,6);this.blink=rnd(1,4);
+  constructor(skin='elly',x=0,y=0,s=.85,role=''){
+    const mum=role==='mum',baby=role==='baby';this.role=role;this.talk=0;this.hs=mum?.96:baby?1.1:1;
+    const k={...SKINS[skin]};if(mum)k.cloth=k.dress||'#b388ff';if(role&&k.ears==='mane')k.ears='round';this.k=k;this.skin=skin;Object.assign(this,REST,{x,y,s,o:1});this.ph=rnd(0,6);this.blink=rnd(1,4);
     const limb=k.limb||k.c, elly=skin==='elly', ey=k.ears==='frog'?-58:-10, ex=k.ears==='frog'?38:32;
     this.g=G(`<ellipse class="sh" cy="0" rx="92" ry="15" fill="#20304a" opacity=".16"/>
     <g class="all">
       <path class="ll" fill="none" stroke="${k.limb||k.d}" stroke-width="44" stroke-linecap="round"/><path class="rl" fill="none" stroke="${k.limb||k.d}" stroke-width="44" stroke-linecap="round"/>
       <g class="lf"><ellipse rx="35" ry="20" fill="${limb}"/><g class="shoe"></g></g><g class="rf"><ellipse rx="35" ry="20" fill="${limb}"/><g class="shoe"></g></g>
       <g class="body"><ellipse cy="-138" rx="82" ry="86" fill="${k.c}"/><ellipse cy="-160" rx="46" ry="44" fill="${k.in}" opacity=".55"/>
-        <path d="M-81,-150 Q-88,-52 0,-52 Q88,-52 81,-150 Q40,-128 0,-128 Q-40,-128 -81,-150Z" fill="${k.cloth}"/>
+        ${mum?`<path d="M-50,-212 Q0,-186 50,-212 L66,-150 Q84,-100 104,-58 Q88,-44 70,-56 Q52,-42 35,-55 Q18,-42 0,-55 Q-18,-42 -35,-55 Q-52,-42 -70,-56 Q-88,-44 -104,-58 Q-84,-100 -66,-150Z" fill="${k.cloth}"/>${[[-52,-88],[-18,-110],[22,-84],[56,-104],[-30,-150],[26,-152]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#fff" opacity=".6"/>`).join('')}<path d="M-68,-146 Q0,-122 68,-146" stroke="#fff" stroke-width="7" fill="none" opacity=".8"/>`:`<path d="M-81,-150 Q-88,-52 0,-52 Q88,-52 81,-150 Q40,-128 0,-128 Q-40,-128 -81,-150Z" fill="${k.cloth}"/>
         <path d="M-58,-138 L-46,-206 M58,-138 L46,-206" stroke="${k.cloth}" stroke-width="15" stroke-linecap="round"/>
         <circle cx="-56" cy="-138" r="8" fill="${k.b}"/><circle cx="56" cy="-138" r="8" fill="${k.b}"/>
-        <path d="M-22,-104 h44 v16 q0,18 -22,18 q-22,0 -22,-18Z" fill="#fff" opacity=".35"/></g>
+        <path d="M-22,-104 h44 v16 q0,18 -22,18 q-22,0 -22,-18Z" fill="#fff" opacity=".35"/>`}</g>
       <g class="head">${EARS[k.ears](k)}
         <ellipse rx="84" ry="76" fill="${k.c}"/><ellipse cx="-24" cy="-46" rx="30" ry="13" fill="#fff" opacity=".22" transform="rotate(-20 -24 -46)"/>
+        ${mum?[-1,1].map(m=>`<path d="M${m*(ex+13)},${ey-13} l${m*14},-9 M${m*(ex+17)},${ey-3} l${m*15},-2" stroke="#33304a" stroke-width="5" stroke-linecap="round"/>`).join('')+[-36,-20,0,20,36].map((x,i)=>`<circle cx="${x}" cy="${[70,79,82,79,70][i]}" r="8" fill="#fff" stroke="#e6d9f5" stroke-width="2"/>`).join(''):''}
         ${k.patch?`<ellipse cx="-34" cy="-8" rx="24" ry="28" fill="${k.patch}" transform="rotate(18 -34 -8)"/><ellipse cx="34" cy="-8" rx="24" ry="28" fill="${k.patch}" transform="rotate(-18 34 -8)"/>`:''}
         ${k.muzzle?`<ellipse cy="32" rx="44" ry="32" fill="${k.muzzle}"/>`:''}
         <circle cx="-56" cy="22" r="15" fill="#ff8fa3" opacity=".55"/><circle cx="56" cy="22" r="15" fill="#ff8fa3" opacity=".55"/>
@@ -149,14 +175,15 @@ class Actor{
         <path class="mo" fill="#b23a55" stroke="#5a3344" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path class="tg" fill="#ff8fa3"/>
         <g class="mud"></g>
         ${elly?`<path class="t1" fill="none" stroke="${k.d}" stroke-width="42" stroke-linecap="round"/><path class="t2" fill="none" stroke="${k.c}" stroke-width="35" stroke-linecap="round"/><path class="t3" fill="none" stroke="${k.d}" stroke-width="35" stroke-dasharray="3 13" stroke-dashoffset="-22" opacity=".55"/>
-          <g transform="translate(46,-66) rotate(18)">${[0,72,144,216,288].map(a=>`<circle cx="0" cy="-13" r="10" fill="#ff6b8b" transform="rotate(${a})"/>`).join('')}<circle r="8" fill="#ffd93d"/></g>`
-        :k.beak?`<path d="M-17,14 Q0,2 17,14 Q0,36 -17,14Z" fill="#ff9f43"/>`:`<ellipse cy="${k.ears==='frog'?0:14}" rx="${k.ears==='frog'?0:11}" ry="8" fill="#4a3344"/>`}
+          ${mum?'':`<g transform="translate(46,-66) rotate(18)">${[0,72,144,216,288].map(a=>`<circle cx="0" cy="-13" r="10" fill="#ff6b8b" transform="rotate(${a})"/>`).join('')}<circle r="8" fill="#ffd93d"/></g>`}`
+        :k.beak?`<path class="bk" d="M-17,14 Q0,2 17,14 Q0,36 -17,14Z" fill="#ff9f43"/>`:`<ellipse cy="${k.ears==='frog'?0:14}" rx="${k.ears==='frog'?0:11}" ry="8" fill="#4a3344"/>`}
+        ${mum?`<g transform="translate(${k.ears==='long'||k.ears==='frog'?0:44},${k.ears==='frog'?-66:-72}) rotate(${k.ears==='long'||k.ears==='frog'?0:22})"><path d="M0,0 Q-34,-28 -36,0 Q-34,28 0,0 Q34,28 36,0 Q34,-28 0,0Z" fill="#ff5f9e"/><circle r="9" fill="#ffd93d"/></g>`:''}
         ${k.whisk?'<path d="M-50,30 h-34 M-50,40 l-32,8 M50,30 h34 M50,40 l32,8" stroke="#c9772c" stroke-width="3" stroke-linecap="round"/>':''}
       </g>
       <path class="la" fill="none" stroke="${limb}" stroke-width="37" stroke-linecap="round"/><path class="ra" fill="none" stroke="${limb}" stroke-width="37" stroke-linecap="round"/>
       <circle class="lh" r="20" fill="${k.limb||k.d}"/><circle class="rh" r="20" fill="${k.limb||k.d}"/>
     </g>`);
-    this.e={};for(const c of ['sh','all','ll','rl','lf','rf','body','head','mo','tg','brow','t1','t2','t3','la','ra','lh','rh','mud','earl','earr'])this.e[c]=this.g.querySelector('.'+c);
+    this.e={};for(const c of ['sh','all','ll','rl','lf','rf','body','head','mo','tg','brow','t1','t2','t3','la','ra','lh','rh','mud','earl','earr','bk'])this.e[c]=this.g.querySelector('.'+c);
     this.eo=[...this.g.querySelectorAll('.eo')];this.ec=[...this.g.querySelectorAll('.ec')];this.pu=[...this.g.querySelectorAll('.pu')];
     if(k.beak)this.e.mo.style.display='none';
   }
@@ -183,7 +210,7 @@ class Actor{
     e.rl.setAttribute('d',`M36,${-88+by} Q${(36+rfx)/2+6},${(-88+by+rfy)/2} ${rfx},${rfy-10}`);
     e.lf.setAttribute('transform',`translate(${lfx},${lfy})`);e.rf.setAttribute('transform',`translate(${rfx},${rfy})`);
     e.body.setAttribute('transform',`translate(0,${by}) translate(0,-52) scale(${1+br*.004},${1-br*.004}) translate(0,52)`);
-    e.head.setAttribute('transform',`translate(0,${-262+by+br+this.hd}) rotate(${this.ht+Math.sin(t*1.3)*1.5+d*Math.sin(t*7+1)*8})`);
+    e.head.setAttribute('transform',`translate(0,${-262+by+br+this.hd}) rotate(${this.ht+Math.sin(t*1.3)*1.5+d*Math.sin(t*7+1)*8+this.talk*Math.sin(t*5)*4}) scale(${this.hs})`);
     const fl=Math.max(0,Math.sin(t*1.7)-.7)*30+w*Math.sin(wp)*8+d*Math.sin(t*14)*12;
     e.earl?.setAttribute('transform',`rotate(${fl} -50 0)`);e.earr?.setAttribute('transform',`rotate(${-fl} 50 0)`);
     /* arms */
@@ -197,10 +224,11 @@ class Actor{
     else{px=Math.sin(t*.6)*4}
     const open=this.blink>0&&this.eye>.5;
     for(const i of [0,1]){this.eo[i].style.display=open?'':'none';this.ec[i].style.display=open?'none':'';this.pu[i].setAttribute('transform',`translate(${px},${py})`)}
-    const m=this.mood,o=this.open,W=26,Y=k=>k;
+    const m=this.mood,o=this.talk?Math.max(this.open*.4,.15+.6*Math.abs(Math.sin(t*9)*Math.sin(t*5.3))):this.open,W=26,Y=k=>k;
     e.mo.setAttribute('d',o>.1?`M-${W},36 Q0,${30+m*4} ${W},36 Q${W-2},${40+o*34} 0,${42+o*34} Q-${W-2},${40+o*34} -${W},36Z`:`M-${W},${40-m*6} Q0,${40+m*16} ${W},${40-m*6}`);
     e.mo.setAttribute('fill',o>.1?'#b23a55':'none');
     e.tg.setAttribute('d',o>.3?`M-13,${38+o*28} Q0,${26+o*24} 13,${38+o*28} Q0,${46+o*32} -13,${38+o*28}Z`:'');
+    e.bk?.setAttribute('transform',`translate(0,14) scale(1,${1+o*.9}) translate(0,-14)`);
     e.brow.setAttribute('d',m<0?'M-50,-34 L-20,-46 M50,-34 L20,-46':'');
     if(e.t1){const tx=this.tx+Math.sin(t*1.6)*5+w*Math.sin(wp)*8+d*Math.sin(t*7)*20,ty=this.ty,p=`M0,16 C0,${46} ${tx*.2-8},${Math.max(60,ty*.9)} ${tx},${ty}`;for(const c of ['t1','t2','t3'])e[c].setAttribute('d',p)}
   }
