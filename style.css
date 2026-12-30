@@ -1,0 +1,23 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#fff4d6;color:#3b2f2f;font:20px/1.4 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;text-align:center}
+button{font:inherit;border:0;border-radius:18px;padding:14px 24px;background:#ffb703;color:#3b2f2f;cursor:pointer;touch-action:manipulation}
+button.soft{background:#fff;box-shadow:0 2px 8px #0002}
+button.on{background:#2a9d8f;color:#fff}
+button.rec{background:#e63946;color:#fff}
+.big{font-size:40px;padding:28px 56px;border-radius:32px}
+.hero{font-size:160px;line-height:1.1}
+.phrase{font-size:56px;font-weight:800;margin:0}
+.row{display:flex;gap:24px;flex-wrap:wrap;justify-content:center}
+.card{width:min(40vw,320px);aspect-ratio:1;background:#fff;border-radius:32px;font-size:clamp(56px,12vw,130px);box-shadow:0 4px 16px #0002;display:flex;align-items:center;justify-content:center;padding:0}
+.card.yes{outline:10px solid #2a9d8f}
+.dim{opacity:.35}
+.bounce{animation:b 1s ease-in-out infinite}
+@keyframes b{50%{transform:translateY(-24px) scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.bounce{animation:none}}
+.hold{position:fixed;top:12px;right:12px;font-size:16px;opacity:.7}
+.panel{width:min(100%,800px);background:#fff;border-radius:20px;padding:18px;text-align:left}
+.panel h2{margin:0 0 8px;font-size:22px}
+.line{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #eee;padding:8px 0}
+.line button{padding:8px 14px;font-size:17px}
+.muted{color:#7a6a6a;font-size:16px}
