@@ -1,4 +1,4 @@
-const CACHE='english-v6';
+const CACHE='english-v7';
 const FILES=['./','index.html','style.css','world.js','people.js','acts.js','app.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x))))));
