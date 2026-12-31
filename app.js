@@ -46,7 +46,7 @@ const TALK={
  'Introduction (Mamma speaks)':[['ihello2','Hello! I am Mamma.'],['ibaby2','This is {name}!'],['ipappa','This is Pappa.'],['ichetta','This is Chetta.'],['iplay','We want to play with you!'],['itouch2','Touch {name}!'],['imagic','Wow! You did it! When you touch, something happens.'],['iready',"Are you ready? Let's go!"],['back',"Hello again! Let's play!"]],
  'In the game (Mamma speaks)':[['pops','Pop the bubbles!'],['find','Now, look at the pictures.'],['which','Which one is...'],['again',"Let's listen again."],['well','Well done!'],['you','Now you!'],['egg','A surprise! Tap the egg!'],['bye','Bye bye! See you soon!']],
  'Mamma answers':[['hug','Come, give me a hug!'],['thanksb','Thank you, my baby!'],['mhere','Here you are, my dear!'],['mhelp2','Mamma will help you!'],['mcan','Yes, you can!'],['mhappy','I am happy too!'],['mok',"That's okay!"],['mwait',"Let's wait a little!"],['mcold','Brrr! So cold!']],
- 'The little girl answers (already in a little girl\'s voice; record only if you want your own)':[['hibaby','Hi!'],['okay2','Okay, Mamma!'],['coming2','I am coming, Mamma!'],['gave2','Here you are, Mamma!'],['thanks2','Thank you, Mamma!'],['did2','I did it, Mamma!'],['yummy','Yummy!'],['wow','Wow!'],['yay','Yay!']]
+ 'The little girl answers (already in a little girl\'s voice; record only if you want your own)':[['hibaby','Hello!'],['okay2','Okay, Mamma!'],['coming2','I am coming, Mamma!'],['gave2','Here you are, Mamma!'],['thanks2','Thank you, Mamma!'],['did2','I did it, Mamma!'],['yummy','Yummy!'],['wow','Wow! Look at that!'],['yay','Yay!']]
 };
 const EXTRA=Object.values(TALK).flat();
 const LINES=EXTRA.concat(PHRASES.map(p=>[p.id,p.text]));
