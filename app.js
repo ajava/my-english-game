@@ -17,16 +17,36 @@ const PAIRS=[
  [{id:"brush",text:"Let's brush your teeth"},{id:"face",text:"Let's wash your face"}],
  [{id:"toys",text:"Put your toys in the box"},{id:"book",text:"Take your book out"}],
  [{id:"water",text:"Can I have some water?"},{id:"here",text:"Here you are"}],
- [{id:"hand",text:"Hold my hand"},{id:"outside",text:"Let's go outside"}]
+ [{id:"hand",text:"Hold my hand"},{id:"letgo",text:"Let go"}],
+ [{id:"outside",text:"Let's go outside"},{id:"inside",text:"Come inside"}],
+ [{id:"comein",text:"Come in"},{id:"goout",text:"Go out"}],
+ [{id:"wake",text:"Wake up"},{id:"sleep",text:"Go to sleep"}],
+ [{id:"puton",text:"Put it on"},{id:"takeoff",text:"Take it off"}],
+ [{id:"hot",text:"It's hot"},{id:"cold",text:"It's cold"}],
+ [{id:"putin",text:"Put it in"},{id:"takeout",text:"Take it out"}],
+ [{id:"turnon",text:"Turn it on"},{id:"turnoff",text:"Turn it off"}],
+ [{id:"getin",text:"Get in"},{id:"getout",text:"Get out"}]
 ];
-const LEVELS=[["Level 1: short action phrases",[0, 1, 2, 3, 4]],["Level 2: everyday actions with things",[5, 6, 7, 8, 9]],["Level 3: saying what she wants and feels",[10, 11, 12, 13]],["Level 4: longer sentences",[14, 15, 16, 17]]];
+const LEVELS=[["Level 1: short action phrases",[0, 1, 2, 3, 4, 19]],["Level 2: everyday actions with things",[5, 6, 7, 8, 9, 20, 21, 23, 24, 25]],["Level 3: saying what she wants and feels",[10, 11, 12, 13, 22]],["Level 4: longer sentences",[14, 15, 16, 17, 18]]];
+/* the order she meets the pairs in, easiest first */
+const ORDER=LEVELS.flatMap(l=>l[1]);
+/* the picture menu: every phrase, grouped by her day */
+const TOPICS=[
+ {name:'Moving',pic:'stand',c:'#ffd76b',ids:['come','go','sit','stand','stop','walk']},
+ {name:'Morning and night',pic:'wake',c:'#b9a6ff',ids:['wake','sleep','brush','face','puton','takeoff']},
+ {name:'Eating and drinking',pic:'eat',c:'#ffab8f',ids:['eat','drink','hot','cold','more','done','water','here']},
+ {name:'Playing',pic:'catch',c:'#8fdcff',ids:['throw','catch','pick','put','give','take']},
+ {name:'Things at home',pic:'turnoff',c:'#ff9fcb',ids:['open','close','turnon','turnoff','putin','takeout']},
+ {name:'Clean and tidy',pic:'toys',c:'#8fe3cf',ids:['wash','wipe','toys','book']},
+ {name:'Going out',pic:'getout',c:'#a8e08a',ids:['shoeon','shoeoff','comein','goout','hand','letgo','getin','getout','outside','inside']},
+ {name:'Feelings and manners',pic:'happy',c:'#ffc3dd',ids:['happy','sad','help','can','yes','no']}];
 const PHRASES=PAIRS.flat();
 const TALK={
  'Her name (Mamma calls her)':[['name','{name}!']],
  'Introduction (Mamma speaks)':[['ihello2','Hello! I am Mamma.'],['ibaby2','This is {name}!'],['ipappa','This is Pappa.'],['ichetta','This is Chetta.'],['iplay','We want to play with you!'],['itouch2','Touch {name}!'],['imagic','Wow! You did it! When you touch, something happens.'],['iready',"Are you ready? Let's go!"],['back',"Hello again! Let's play!"]],
  'In the game (Mamma speaks)':[['pops','Pop the bubbles!'],['find','Now, look at the pictures.'],['which','Which one is...'],['again',"Let's listen again."],['well','Well done!'],['you','Now you!'],['egg','A surprise! Tap the egg!'],['bye','Bye bye! See you soon!']],
- 'Mamma answers':[['hug','Come, give me a hug!'],['thanksb','Thank you, my baby!'],['mhere','Here you are, my dear!'],['mhelp2','Mamma will help you!'],['mcan','Yes, you can!'],['mhappy','I am happy too!'],['mok',"That's okay!"]],
- 'The little girl answers (use a small voice, or let your daughter say these!)':[['hibaby','Hi!'],['okay2','Okay, Mamma!'],['coming2','I am coming, Mamma!'],['gave2','Here you are, Mamma!'],['thanks2','Thank you, Mamma!'],['did2','I did it, Mamma!'],['yummy','Yummy!'],['wow','Wow!'],['yay','Yay!']]
+ 'Mamma answers':[['hug','Come, give me a hug!'],['thanksb','Thank you, my baby!'],['mhere','Here you are, my dear!'],['mhelp2','Mamma will help you!'],['mcan','Yes, you can!'],['mhappy','I am happy too!'],['mok',"That's okay!"],['mwait',"Let's wait a little!"],['mcold','Brrr! So cold!']],
+ 'The little girl answers (already in a little girl\'s voice; record only if you want your own)':[['hibaby','Hi!'],['okay2','Okay, Mamma!'],['coming2','I am coming, Mamma!'],['gave2','Here you are, Mamma!'],['thanks2','Thank you, Mamma!'],['did2','I did it, Mamma!'],['yummy','Yummy!'],['wow','Wow!'],['yay','Yay!']]
 };
 const EXTRA=Object.values(TALK).flat();
 const LINES=EXTRA.concat(PHRASES.map(p=>[p.id,p.text]));
@@ -36,10 +56,15 @@ const setTexts=()=>{for(const [id,t] of LINES)TEXT[id]=t.replace('{name}',state.
 
 /* storage */
 const load=()=>{try{return JSON.parse(localStorage.getItem('ema'))||null}catch{return null}};
-const state=load()||{pairs:[0],events:[],uses:{}};
+const state=load()||{pairs:[],events:[],uses:{}};
 state.music??=true;
 /* no log is kept unless a parent turns it on; this empties the old one once */
-if(state.v!==3)Object.assign(state,{v:3,record:false,events:[],uses:{}});
+function upgrade(){
+  if(!(state.v>=3))Object.assign(state,{record:false,events:[],uses:{}});
+  /* since version 4 every phrase is open from the start; "at" is the next new pair */
+  if(!(state.v>=4))Object.assign(state,{v:4,pairs:[...ORDER],at:0,all:false});
+}
+upgrade();
 const save=()=>localStorage.setItem('ema',JSON.stringify(state));
 const dbp=new Promise((ok,no)=>{const r=indexedDB.open('ema',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function db(mode,fn){const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction('audio',mode),q=fn(t.objectStore('audio'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
@@ -56,11 +81,18 @@ async function play(id,actor){
   unlock();hush?.();music.duck(true);if(actor)actor.talk=1;
   try{await voiceLine(id)}finally{if(actor)actor.talk=0;music.duck(false)}
 }
+/* the little girl's lines come with the app, in a small child's voice */
+const GIRL=new Set([...TALK_BABY,...BABY_SAYS]),girl={};
+const sound=buf=>new Promise(ok=>{const n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);n.onended=ok;n.start();hush=()=>{try{n.stop()}catch{}ok()};setTimeout(ok,buf.duration*1000+500)});
 async function voiceLine(id){
   try{
     const rec=await getAudio(id);
     if(rec){const buf=await ctx.decodeAudioData(rec.data.slice(0));
-      return await new Promise(ok=>{const n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);n.onended=ok;n.start();hush=()=>{try{n.stop()}catch{}ok()};setTimeout(ok,buf.duration*1000+500)})}
+      return await sound(buf)}
+  }catch(e){console.warn(e)}
+  if(GIRL.has(id)&&ctx)try{
+    const buf=girl[id]??=await ctx.decodeAudioData(await (await fetch(`girl/${id}.mp3`)).arrayBuffer());
+    return await sound(buf);
   }catch(e){console.warn(e)}
   if(!window.speechSynthesis)return;
   await new Promise(ok=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(TEXT[id].replace('...',''));u.voice=voice()||null;u.lang=u.voice?.lang||'en-IN';u.rate=.8;u.pitch=TALK_BABY.has(id)||BABY_SAYS.has(id)?1.9:1.1;u.onend=u.onerror=ok;hush=()=>{speechSynthesis.cancel();ok()};speechSynthesis.speak(u);setTimeout(ok,2200+TEXT[id].length*95)});
@@ -79,6 +111,9 @@ const ICON={
   play:'<svg viewBox="-50 -50 100 100"><path d="M-16,-27 Q-16,-34 -9,-31 L29,-6 Q36,0 29,6 L-9,31 Q-16,34 -16,27Z" fill="#fff"/></svg>',
   again:'<svg viewBox="-50 -50 100 100"><path d="M24,-14 A28,28 0 1 0 28,8" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M32,-34 V-8 H6Z" fill="#fff"/></svg>',
   ear:'<svg viewBox="-50 -50 100 100"><path d="M-32,-12 h16 L6,-32 V32 L-16,12 h-16Z" fill="currentColor"/><path d="M18,-15 q12,15 0,30 M29,-26 q22,26 0,52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>',
+  look:'<svg viewBox="-50 -50 100 100"><circle cx="-7" cy="-7" r="21" fill="none" stroke="#fff" stroke-width="9"/><path d="M10,10 L30,30" stroke="#fff" stroke-width="12" stroke-linecap="round"/></svg>',
+  grid:'<svg viewBox="-50 -50 100 100"><g fill="#fff"><rect x="-31" y="-31" width="27" height="27" rx="8"/><rect x="4" y="-31" width="27" height="27" rx="8"/><rect x="-31" y="4" width="27" height="27" rx="8"/><rect x="4" y="4" width="27" height="27" rx="8"/></g></svg>',
+  back:'<svg viewBox="-50 -50 100 100"><path d="M14,-28 L-14,0 L14,28" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star:`<svg viewBox="-18 -18 36 36"><path d="${STAR}" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`
 };
 const icon=(n,attrs={},...kids)=>{const b=el('button',attrs);b.innerHTML=ICON[n];b.append(...kids);return b};
@@ -125,11 +160,38 @@ function home(){
   let timer;const stop=()=>clearTimeout(timer);
   const learned=recent();
   ui.append(el('button',{class:'corner',onpointerdown:()=>{timer=setTimeout(parentArea,2000)},onpointerup:stop,onpointerleave:stop,onpointercancel:stop},'Parents (hold)'),
-    el('div',{class:'dock'},icon('play',{class:'round go','aria-label':'Play',onclick:()=>session(false)}),
-      learned.length>2?icon('again',{class:'round rev','aria-label':'Revision game',onclick:()=>session(true)}):null));
+    el('div',{class:'dock'},tagged('Play',icon('play',{class:'round go','aria-label':'Play',onclick:()=>session()})),
+      tagged('All phrases',icon('grid',{class:'round allbtn','aria-label':'All phrases',onclick:()=>menu()})),
+      learned.length>2?tagged('Look and find',icon('look',{class:'round rev','aria-label':'Revision game',onclick:()=>session({find:shuffle(learned).slice(0,6)})})):null));
 }
-/* the pairs she is learning, for the revision game */
-const recent=()=>state.pairs.flatMap(i=>PAIRS[i]).map(p=>p.id);
+const tagged=(name,b)=>el('div',{class:'tagged'},b,el('span',{},name));
+/* the pairs a parent has left on, easiest first; and those she has met, for the revision game */
+const active=()=>{const a=ORDER.filter(i=>state.pairs.includes(i));return a.length?a:[0]};
+const recent=()=>{const a=active();return(state.all?a:a.slice(0,state.at)).flatMap(i=>PAIRS[i]).map(p=>p.id)};
+
+/* ---------- the picture menu: topics, then every phrase in a topic ---------- */
+function tile(id,label,c,go){
+  const v=document.createElementNS(NS,'svg');v.setAttribute('viewBox','-260 -430 520 520');
+  v.innerHTML=`<rect x="-260" y="-430" width="520" height="520" fill="${c}"/><path d="M-260,-20 Q0,-56 260,-20 V100 H-260Z" fill="#fff" opacity=".45"/>`;
+  const s=new Scene(v,true);stageScene(s,id);
+  /* closer to the child, unless Mamma is part of the picture */
+  if(['come','give','take','yes','no','water','here','hand','letgo','inside'].includes(id))frame(s,530);else{s.n.mum.g.remove();v.setAttribute('viewBox','-240 -396 480 480')}
+  if(id==='come')s.n.mum.lx=-120,s.n.mum.ly=-190,s.n.mum.rx=130,s.n.mum.ry=-190;
+  if(id==='happy')Object.assign(s.n.elly,up,{open:1,eye:0});
+  s.tick(0);scenes.delete(s);
+  const b=el('button',{class:'tile','aria-label':label,onclick:go},v,el('span',{},label));return b}
+function menu(topic){
+  const me=++token;clearPlay();document.body.classList.remove('parents');show();if(!world)newWorld(0);ui.classList.add('veil');
+  const wide=innerWidth>innerHeight,on=id=>active().some(i=>PAIRS[i].some(p=>p.id===id));
+  const ids=topic&&topic.ids.filter(on);
+  const tiles=topic?ids.map(id=>tile(id,TEXT[id],topic.c,()=>{if(me===token)session({one:id,topic})}))
+    :TOPICS.filter(t=>t.ids.some(on)).map(t=>tile(on(t.pic)?t.pic:t.ids.find(on),t.name,t.c,()=>{SFX.pop();menu(t)}));
+  const n=tiles.length,cols=wide?(n<=4?Math.min(n,4):n<=6?3:n<=8?4:5):(n<=6?2:n<=8?2:3),rows=Math.ceil(n/cols);
+  const grid=el('div',{class:'tiles',style:`--c:${cols};--r:${rows}`},tiles);
+  ui.append(icon('back',{class:'corner back','aria-label':'Back',onclick:()=>{unlock();SFX.pop();topic?menu():home()}}),
+    el('div',{class:'title'},topic?topic.name:'All phrases'),grid,
+    topic&&ids.length>3?icon('look',{class:'corner findall','aria-label':'Look and find',onclick:()=>session({find:shuffle(ids).slice(0,6),topic})}):'');
+}
 const startMusic=()=>{if(state.music)music.start()};
 /* tickle her: something different each time */
 let lastTickle=-1;
@@ -197,21 +259,24 @@ function bubbles(live){
 }
 
 /* ---------- a session ---------- */
-async function session(revision){
+async function session({one,find,topic}={}){
+  const revision=!!find,leave=()=>topic?menu(topic):home();
   unlock();
   const me=++token,live=()=>me===token,start=Date.now();
-  const active=state.pairs.length?state.pairs:[0];
-  // the two newest pairs, plus one older pair to revise
-  let pairs=active.slice(-2);const older=active.slice(0,-2);
-  if(older.length)pairs=[pick(older)].concat(pairs);
-  let items=pairs.flatMap(i=>PAIRS[i]);
-  if(revision){const ids=recent();items=shuffle(PHRASES.filter(p=>ids.includes(p.id))).slice(0,6)}
+  // the next two new pairs, plus one she has met before
+  const all=active();if(state.at>=all.length)state.at=0;
+  const fresh2=all.slice(state.at,state.at+2),met=state.all?all.filter(i=>!fresh2.includes(i)):all.slice(0,state.at);
+  let items=(met.length?[pick(met)]:[]).concat(fresh2).flatMap(i=>PAIRS[i]);
+  if(revision)items=PHRASES.filter(p=>find.includes(p.id));
+  if(one)items=PHRASES.filter(p=>p.id===one);
   clearPlay();newWorld(Math.floor(Math.random()*THEMES.length));
 
-  const steps=(revision?0:items.length)+items.length*2,dots=el('div',{class:'dots'});let doneSteps=0;
+  /* keep it short: she hears them all, finds up to four and acts out up to three */
+  const finds=revision?shuffle(items):shuffle(items).slice(0,4),does=shuffle(items).slice(0,3);
+  const steps=one?0:(revision?0:items.length)+finds.length+does.length,dots=el('div',{class:'dots'});let doneSteps=0;
   for(let i=0;i<steps;i++){const d=el('i');d.innerHTML=ICON.star;dots.append(d)}
   const step=()=>{dots.children[doneSteps++]?.classList.add('on')};
-  let qt;const off=()=>{clearTimeout(qt);quit.classList.remove('hold')},quit=el('button',{class:'corner x','aria-label':'Hold to close',onpointerdown:()=>{quit.classList.add('hold');qt=setTimeout(home,1000)},onpointerup:off,onpointerleave:off,onpointercancel:off},'✕');
+  let qt;const off=()=>{clearTimeout(qt);quit.classList.remove('hold')},quit=el('button',{class:'corner x','aria-label':'Hold to close',onpointerdown:()=>{quit.classList.add('hold');qt=setTimeout(leave,1000)},onpointerup:off,onpointerleave:off,onpointercancel:off},'✕');
   const says=p=>{const c=el('button',{class:'caption','aria-label':'Hear again',onclick:()=>speak(p)});c.innerHTML=ICON.ear;c.append(el('span',{},p.text));return c};
   let cap=null;const speak=async (p,who)=>{cap?.classList.remove('talk');void cap?.offsetWidth;cap?.classList.add('talk');await play(p.id,who)};
   const layout=(...k)=>{ui.className='';ui.replaceChildren(quit,dots,...k.filter(Boolean))};
@@ -223,6 +288,7 @@ async function session(revision){
   /* the family introduces itself; the long way once each time the app is opened */
   startMusic();layout();
   let s=fresh();
+  if(!one&&!topic){
   const pa=s.add('pappa',new Person('pappa',-620,6,.8)),ch=s.add('chetta',new Person('chetta',620,8,.78)),m=s.add('mum',new Person('mamma',-520,22,.86)),e=s.add('elly',new Person('girl',-640,38,.78));
   const line=async(id,q=s)=>{if(!live())return;const c=says({id,text:TEXT[id]});c.classList.add(TALK_BABY.has(id)?'baby':'mum');layout(c,skip);c.classList.add('talk');await play(id,q.n[TALK_BABY.has(id)?'elly':'mum'])};
   let skipped=false;const skip=icon('play',{class:'skip','aria-label':'Skip',onclick:()=>{skipped=true;hush?.();skipNow()}});
@@ -245,6 +311,7 @@ async function session(revision){
     m.rest();await line('iready');if(!go())return;await Promise.all([pa,ch,m,e].map(q=>q.cheer(1)));
   })()]);
   toldStory=true;if(!live())return;
+  }
 
   /* she makes each phrase happen */
   if(!revision)for(const [i,p] of items.entries()){
@@ -257,13 +324,15 @@ async function session(revision){
     SFX.wow();party(30);visitor(s);await sleep(1100);if(!live())return;
     cap.replaceWith(cap=says(p));cap.classList.add(who===s.n.mum?'mum':'baby');await speak(p,who);if(!live())return;
     await reply(then,s);await sleep(500);if(!live())return;
-    log('listen',p.id);step();
+    log('listen',p.id);step();if(one){leave();return}
+    /* remember the place, so the next game goes on with new phrases */
+    const k=all.indexOf(PAIRS.findIndex(q=>q[1]===p));if(k>=0&&k===state.at){state.at++;if(state.at>=all.length){state.at=0;state.all=true}save()}
     if(i%2===1){layout();fresh();play('pops');await bubbles(live);if(!live())return}
   }
 
   /* find it: two living pictures */
   layout();fresh();await play('find');if(!live())return;
-  for(const [n,p] of shuffle(items).entries()){
+  for(const [n,p] of finds.entries()){
     const other=PAIRS.find(q=>q.includes(p)).find(q=>q!==p),wrong=revision&&n%2?pick(items.filter(q=>q!==p)):other;
     s=fresh();cap=says(p);
     const running=[];
@@ -288,12 +357,15 @@ async function session(revision){
   }
 
   /* now you: she does it, a parent notes it */
-  for(const p of items){
+  for(const p of does){
     cap=says(p);let ok;const result=new Promise(r=>ok=r);let stop=false;
-    layout(cap,el('div',{class:'parentbar asleep'},el('span',{},'Parent: what did she do?'),
-      icon('star',{class:'did',onclick:()=>ok('did')},'Did it'),icon('star',{class:'said',onclick:()=>ok('said')},'Said it'),el('button',{class:'later',onclick:()=>ok('later')},'Not yet')));
+    /* with the log on a parent notes it, by holding, so stray taps do nothing; else one big star */
+    const held=v=>{let h;const off=()=>clearTimeout(h);return{onpointerdown:()=>{off();h=setTimeout(()=>ok(v),600)},onpointerup:off,onpointerleave:off,onpointercancel:off}};
+    layout(cap,state.record?el('div',{class:'parentbar asleep'},el('span',{},'Parent, hold one:'),
+      icon('star',{class:'did',...held('did')},'Did it'),icon('star',{class:'said',...held('said')},'Said it'),el('button',{class:'later',...held('later')},'Not yet'))
+      :icon('star',{class:'round didit asleep','aria-label':'I did it',onclick:()=>ok('did')}));
     (async()=>{while(live()&&!stop){const q=scene=(onTap=null,scene?.kill(),new Scene(board));stageScene(q,p.id);frame(q,W());await q.wait(500);await ACTS[p.id].go(q,true);await q.wait(1600)}})();
-    await play('you');if(!live())return;await speak(p);if(!live())return;await sleep(1500);ui.querySelector('.parentbar')?.classList.remove('asleep');
+    await play('you');if(!live())return;await speak(p);if(!live())return;await sleep(1500);ui.querySelector('.asleep')?.classList.remove('asleep');
     const r=await result;stop=true;if(!live())return;
     log('do',p.id,{result:r});step();
     if(r==='later'){SFX.uhoh();await sleep(800)}
@@ -315,7 +387,7 @@ async function session(revision){
   await s.to(pal,{s:.62},600,'back');await Promise.all([pal.cheer(2),b.cheer(2),bm.cheer(2),...['pappa','chetta'].map(async(k,i)=>{const q=s.add(k,new Person(k,i?520:-520,-14,.72));s.layer.prepend(q.g);await q.walkTo(i?236:-268,800);await q.cheer(1)})]);if(!live())return;
   bm.dance=b.dance=pal.dance=1;for(let i=0;i<8;i++){SFX.note([0,2,4,5,4,2,4,0][i]);s.burst('note',rnd(-160,160),-280,2,.6);await s.wait(260)}
   bm.dance=b.dance=pal.dance=0;for(const a of [bm,b,pal])a.pose({rx:112,ry:-262,open:1},250);
-  await Promise.all([play('bye',bm),s.wait(2200)]);if(live())home();
+  await Promise.all([play('bye',bm),s.wait(2200)]);if(live())leave();
 }
 
 /* parents */
@@ -341,15 +413,7 @@ function summary(days){
     `To repeat: ${names(ev.filter(e=>e.result==='later'||(e.type==='find'&&!e.first)))}`
   ];
 }
-/* suggest the next pair once the newest one is understood */
-function nextHint(){
-  const next=PAIRS.findIndex((_,i)=>!state.pairs.includes(i));
-  if(next<0)return 'All pairs added.';
-  const latest=PAIRS[state.pairs[state.pairs.length-1]];
-  const ready=latest.every(p=>!['Not started','Heard'].includes(stage(p.id)));
-  const name=PAIRS[next].map(p=>p.text).join(' / ');
-  return ready?'She is ready. Next to add: '+name:'Next after the current pair: '+name+'. Wait until she understands the current one.';
-}
+const nextHint=()=>{const a=active();return 'Play goes on with: '+[0,1].map(k=>a[state.at+k]).filter(i=>i!==undefined).map(i=>PAIRS[i].map(p=>p.text).join(' / ')).join(', then ')+'.'};
 const panel=(title,...kids)=>el('section',{class:'panel'},el('h2',{},title),...kids);
 
 function parentArea(tab='progress'){
@@ -365,9 +429,9 @@ function parentArea(tab='progress'){
     panel('Each phrase',PHRASES.filter(p=>state.pairs.some(i=>PAIRS[i].includes(p))).map(p=>el('div',{class:'line'},el('span',{},p.text+': '+stage(p.id)),
       el('button',{class:state.uses[p.id]?'on':'soft',onclick:()=>{state.uses[p.id]=!state.uses[p.id];save();parentArea('progress')}},'Uses on her own')))),
     panel('This month, try in real play',el('div',{},'Tidy up: "Pick it up", "Put it down". Ball game: "Throw the ball", "Catch the ball", "Stop", "Go". Hide and seek: "Come here", "Go there".')));
-  if(tab==='phrases')show(tabs,panel('Easiest first',el('div',{class:'muted'},'Add one new pair every few days, in order. The two added last are played each time, with one older pair.'),el('div',{},nextHint())),
+  if(tab==='phrases')show(tabs,panel('All phrases are on',el('div',{class:'muted'},'Play brings two new pairs each time, easiest first, with one pair she has met before. She can open any phrase herself from All phrases. Turn off a pair you do not want yet.'),el('div',{},nextHint()),el('div',{class:'row'},el('button',{class:'soft',onclick:()=>{state.at=0;state.all=false;save();parentArea('phrases')}},'Start again from the easiest'))),
     LEVELS.map(([name,ids])=>panel(name,ids.map(i=>el('div',{class:'line'},el('span',{},PAIRS[i][0].text+' / '+PAIRS[i][1].text),
-      el('button',{class:state.pairs.includes(i)?'on':'soft',onclick:()=>{const at=state.pairs.indexOf(i);if(at<0)state.pairs.push(i);else if(state.pairs.length>1)state.pairs.splice(at,1);save();parentArea('phrases')}},state.pairs.includes(i)?'✓ Learning':'Add'))))));
+      el('button',{class:state.pairs.includes(i)?'on':'soft',onclick:()=>{const at=state.pairs.indexOf(i);if(at<0)state.pairs.push(i);else if(state.pairs.length>1)state.pairs.splice(at,1);state.at=Math.min(state.at,active().length-1);save();parentArea('phrases')}},state.pairs.includes(i)?'✓ On':'Off'))))));
   if(tab==='voice')voiceTab(tabs);
   const toggle=(k,on,off)=>el('button',{class:state[k]?'on':'soft',onclick:()=>{state[k]=!state[k];save();parentArea('settings')}},state[k]?on:off);
   if(tab==='settings')show(tabs,
@@ -428,7 +492,7 @@ async function restore(e){
     const d=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(d.state.events)||!Array.isArray(d.state.pairs))throw 0;
     for(const[k,a]of Object.entries(d.audio))await putAudio(k,{type:a.type,data:fromB64(a.data)});
-    Object.assign(state,d.state);save();alert('Restored.');parentArea('progress');
+    state.v=0;Object.assign(state,d.state);upgrade();setTexts();save();alert('Restored.');parentArea('progress');
   }catch{alert('That file is not a backup from this app.')}
 }
 

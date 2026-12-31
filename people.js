@@ -79,7 +79,7 @@ class Person extends Actor{
   }
   shoes(on){for(const f of [this.e.lf,this.e.rf]){f.querySelector('path').style.display=f.querySelector('rect').style.display=on?'':'none';f.querySelector('.shoe').innerHTML=on?'':`<ellipse cx="0" cy="0" rx="24" ry="13" fill="${this.k.skin}"/>`}}
   mud(on){this.e.mud.innerHTML=on?[[-46,30,13],[42,34,14],[-14,62,9],[30,4,9],[-34,2,8]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#8b5e3c"/><circle cx="${x+r}" cy="${y+4}" r="${r*.5}" fill="#8b5e3c"/>`).join(''):''}
-  hand(h){const p=super.hand(h);p.y-=this.s*this.lift;return p}
+  hand(h){if(h==='head')return{x:this.x+this.s*this.ht*1.1,y:this.y+this.s*(-298-this.lift+this.by+(this.bob||0)+this.hd)};const p=super.hand(h);p.y-=this.s*this.lift;return p}
   rest(ms=350){const {walk,r,...p}=REST;return this.pose({...p,r,lx:-74,ly:-92,rx:74,ry:-92,flx:-25,frx:25},ms,'io')}
   draw(dt=0){
     const t=now+this.ph,e=this.e,k=this.k,w=this.walk,wp=t*12,d=this.dance,U=-this.lift;

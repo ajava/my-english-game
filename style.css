@@ -70,3 +70,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .parentbar{transition:opacity .4s}#ui>.parentbar.asleep,#ui .parentbar.asleep button{opacity:.55;pointer-events:none}
 @media (orientation:landscape){.caption{max-width:calc(100vw - 510px)}.caption.mum,.caption.baby{font-size:clamp(20px,2.8vw,32px)}}
 @media (orientation:portrait){.caption.mum,.caption.baby{font-size:clamp(20px,3.4vw,28px)}}
+@media (orientation:portrait){.dots{top:calc(108px + env(safe-area-inset-top))}}
+.tagged{display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none}.tagged span{background:#ffffffd9;border-radius:99px;padding:2px 14px;font-size:16px}
+.dock{align-items:flex-end}.allbtn{width:104px;height:104px;background:#1fa38f}
+.didit{margin-top:auto;background:#8f6ff0;color:#ffd93d;transition:opacity .4s;animation:beat 1.3s ease-in-out infinite}.didit svg{width:78px;height:78px}#ui>.didit.asleep{opacity:.35;pointer-events:none;animation:none}
+.corner.back{right:auto;left:14px;width:64px;height:64px;padding:6px;background:#fff}.corner.findall{width:64px;height:64px;padding:4px;background:#8f6ff0}
+.title{background:#fff;border-radius:99px;padding:6px 26px;font-size:clamp(20px,3vw,30px);font-weight:800;box-shadow:0 5px 0 #0002}
+#ui>.tiles{pointer-events:none;flex:1;min-height:0;width:100%;display:grid;grid-template-columns:repeat(var(--c),auto);gap:2vmin;justify-content:center;align-content:center;padding-top:14px}
+.tile{--w:min(calc((100vw - 32px)/var(--c) - 2vmin),calc((100vh - 150px)/var(--r) - 2vmin - 46px));display:flex;flex-direction:column;align-items:center;width:max(var(--w),110px);padding:0;border:6px solid #fff;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 7px 0 #0003;animation:pop .45s cubic-bezier(.3,1.5,.5,1) backwards}
+.tile:active{transform:translateY(5px);box-shadow:0 2px 0 #0003}.tile svg{display:block;width:100%;aspect-ratio:1;border-radius:20px;pointer-events:none}.tile span{height:40px;display:flex;align-items:center;font-size:clamp(13px,1.75vw,19px);line-height:1.1;font-weight:800;padding:0 6px;text-align:center}
+@media (orientation:landscape){.dots{max-width:225px}}

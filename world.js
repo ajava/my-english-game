@@ -91,7 +91,7 @@ class Scene{
     await this.to(c,{k:1},ms,'lin');o.flying=null;o.x=x;o.y=y}
   burst(kind,x,y,n=10,pow=1){
     for(let i=0;i<n;i++){const g=G(BITS[kind]());this.top.append(g);const a=rnd(0,6.28),v=rnd(80,260)*pow;
-      const floaty=kind==='bubble'||kind==='heart'||kind==='note';
+      const floaty=kind==='puff'||kind==='bubble'||kind==='heart'||kind==='note';
       this.bits.push({g,x,y,vx:Math.cos(a)*v*(floaty?.5:1),vy:(floaty?-Math.abs(Math.sin(a)*v*.7)-40:Math.sin(a)*v-120*pow),grav:floaty?-20:420,r:rnd(0,360),vr:floaty?0:rnd(-300,300),s:rnd(.6,1.2),life:rnd(.8,1.5),age:0})}}
   tick(dt){
     for(const w of [...this.tw]){const k=Math.min(1,(now-w.t0)/w.d),e=w.e(k);for(const p in w.p)w.o[p]=w.from[p]+(w.p[p]-w.from[p])*e;w.o.fn?.();
@@ -113,6 +113,7 @@ const BITS={
   confetti:()=>`<rect x="-7" y="-4" width="14" height="9" rx="2" fill="${pick(COLORS)}"/>`,
   bubble:()=>`<circle r="13" fill="#e8f9ff" fill-opacity=".7" stroke="#7fd4f5" stroke-width="2"/><circle cx="-4" cy="-5" r="3.5" fill="#fff"/>`,
   drop:()=>`<path d="M0,-10 C8,0 7,9 0,9 C-7,9 -8,0 0,-10Z" fill="#5cc8ff"/>`,
+  puff:()=>'<circle r="15" fill="#fff" opacity=".75"/>',
   crumb:()=>`<circle r="5" fill="${pick(['#d99a4e','#f4d06f'])}"/>`,
   note:()=>`<path d="M-4,8 a6,5 0 1 1 -1,-3 V-14 L10,-10 V-3 L0,-7Z" fill="${pick(COLORS)}"/>`
 };
@@ -270,6 +271,22 @@ const ART={
   room:'<rect x="-1500" y="-1500" width="3000" height="1512" fill="#ffd9a8"/><g stroke="#ffcb8c" stroke-width="26">'+Array.from({length:30},(_,i)=>`<path d="M${i*100-1500},-1500 V0"/>`).join('')+'</g><rect x="-1500" y="6" width="3000" height="900" fill="#c98a5b"/><rect x="-1500" y="0" width="3000" height="14" fill="#fff"/>',
   doorhole:'<rect x="-76" y="-300" width="152" height="304" rx="12" fill="#fff"/><rect x="-64" y="-288" width="128" height="292" fill="#8fdcff"/><circle cx="26" cy="-240" r="22" fill="#ffd93d"/><path d="M-64,-60 Q0,-110 64,-60 V4 H-64Z" fill="#7ed069"/>',
   door:'<rect x="0" y="-288" width="128" height="292" rx="6" fill="#ff6b6b"/><rect x="18" y="-268" width="92" height="104" rx="8" fill="#ff8f8f"/><rect x="18" y="-144" width="92" height="124" rx="8" fill="#ff8f8f"/><circle cx="106" cy="-150" r="9" fill="#ffd93d"/>',
+  bed:'<rect x="-196" y="-168" width="26" height="172" rx="12" fill="#b97f51"/><rect x="176" y="-104" width="22" height="108" rx="10" fill="#b97f51"/><rect x="-182" y="-40" width="370" height="26" fill="#c98a5b"/><rect x="-180" y="-66" width="366" height="42" rx="16" fill="#fff"/><ellipse cx="-116" cy="-74" rx="62" ry="24" fill="#cfe6ff"/>',
+  blanket:'<path d="M-46,-22 V-96 Q-38,-150 44,-140 Q130,-140 184,-88 V-22 Q60,-8 -46,-22Z" fill="#a78bfa"/><path d="M-46,-96 Q-38,-150 -4,-146 Q-22,-120 -22,-16 L-46,-22Z" fill="#fff" opacity=".85"/>'+[[30,-104],[90,-70],[36,-46],[140,-96],[150,-42]].map(([x,y])=>`<path transform="translate(${x},${y})" d="`+STAR+'" fill="#ffd93d"/>').join(''),
+  windowday:'<rect x="-66" y="-66" width="132" height="132" rx="14" fill="#fff"/><rect x="-54" y="-54" width="108" height="108" rx="6" fill="#8fdcff"/><circle cx="6" cy="-4" r="27" fill="#ffd93d"/><path d="M0,-54 V54 M-54,0 H54" stroke="#fff" stroke-width="7"/>',
+  windownight:'<rect x="-66" y="-66" width="132" height="132" rx="14" fill="#fff"/><rect x="-54" y="-54" width="108" height="108" rx="6" fill="#2f2f73"/><path d="M20,-34 a27,27 0 1 0 14,40 a22,22 0 0 1 -14,-40Z" fill="#fff3c4"/><circle cx="-32" cy="-30" r="4" fill="#fff6cf"/><circle cx="34" cy="34" r="4" fill="#fff6cf"/><path d="M0,-54 V54 M-54,0 H54" stroke="#fff" stroke-width="7"/>',
+  dark:'<rect x="-1600" y="-1600" width="3200" height="2800" fill="#1d1b4d" pointer-events="none"/>',
+  zzz:'<path d="M-14,-14 H12 L-14,14 H14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>',
+  hat:'<circle cy="-74" r="15" fill="#ff6b6b"/><path d="M-66,2 Q-66,-64 0,-68 Q66,-64 66,2Z" fill="#ffd93d"/><path d="M-30,-60 Q-40,-30 -38,0 M30,-60 Q40,-30 38,0 M0,-68 V0" stroke="#f0b400" stroke-width="5" fill="none"/><rect x="-76" y="-12" width="152" height="26" rx="13" fill="#ff9f43"/>',
+  bowl:'<path d="M-62,-42 H62 Q58,4 0,4 Q-58,4 -62,-42Z" fill="#5cc8ff"/><path d="M-56,-22 H56" stroke="#fff" stroke-width="6" opacity=".7"/><ellipse cy="-42" rx="62" ry="14" fill="#fff"/><ellipse cy="-41" rx="52" ry="10" fill="#ff9f43"/><circle cx="-18" cy="-42" r="6" fill="#7ed069"/><circle cx="16" cy="-39" r="6" fill="#ff6b6b"/>',
+  icecream:'<path d="M-24,-34 L0,30 L24,-34Z" fill="#e0a35a"/><path d="M-14,-10 L14,-24 M-8,8 L18,-20 M14,-8 L-16,-24" stroke="#b97a35" stroke-width="3"/><circle cy="-50" r="29" fill="#ffb3d1"/><path d="M-29,-46 q8,16 16,4 q8,14 16,1 q8,13 16,2 q6,6 10,-7Z" fill="#ffb3d1"/><circle cy="-82" r="9" fill="#ff4d6d"/><circle cx="-10" cy="-60" r="5" fill="#fff" opacity=".7"/>',
+  bagback:'<path d="M-26,-128 q26,-44 52,0" fill="none" stroke="#c23f77" stroke-width="11"/><ellipse cy="-122" rx="66" ry="17" fill="#8f2c57"/>',
+  bag:'<path d="M-68,-122 Q0,-96 68,-122 L74,-20 Q74,4 50,4 H-50 Q-74,4 -74,-20Z" fill="#ff5f9e"/><rect x="-46" y="-66" width="92" height="56" rx="16" fill="#ff8fc7"/><path d="M-46,-46 H46" stroke="#c23f77" stroke-width="5"/><path transform="translate(0,-26)" d="'+STAR+'" fill="#ffd93d"/>',
+  lamp:'<ellipse rx="44" ry="11" fill="#7a5a8a"/><rect x="-6" y="-212" width="12" height="212" fill="#8f6ff0"/><path d="M-36,-304 H36 L64,-206 H-64Z" class="shade" fill="#8a86a8"/><path d="M34,-206 v40" stroke="#ffd93d" stroke-width="4"/><circle cx="34" cy="-160" r="8" fill="#ffd93d"/>',
+  glow:'<circle r="230" fill="#fff2b0" opacity=".35"/><circle r="140" fill="#fff2b0" opacity=".45"/>',
+  carback:'<path d="M-96,-90 V-150 Q-96,-168 -78,-168 H-62 V-80Z" fill="#a83232"/><path d="M52,-90 L78,-158" stroke="#dff4ff" stroke-width="12" stroke-linecap="round"/>',
+  car:'<path d="M-150,-28 V-84 Q-150,-104 -128,-104 H60 Q124,-104 146,-66 Q152,-54 152,-28 Q152,-16 138,-16 H-136 Q-150,-16 -150,-28Z" fill="#ff6b6b"/><rect x="-128" y="-90" width="150" height="10" rx="5" fill="#fff" opacity=".45"/><circle cx="136" cy="-56" r="13" fill="#ffe79a"/><path transform="translate(-20,-52) scale(1.7)" d="'+STAR+'" fill="#ffd93d"/>'+[-86,86].map(x=>`<circle cx="${x}" cy="-14" r="33" fill="#33304a"/><circle cx="${x}" cy="-14" r="15" fill="#fff"/>`).join(''),
+  house:'<rect x="-150" y="-306" width="300" height="310" fill="#ffe3b8"/><path d="M-196,-292 L0,-424 L196,-292Z" fill="#ff7b6b"/><rect x="-72" y="-262" width="144" height="266" rx="12" fill="#7a4b2c"/><rect x="92" y="-226" width="46" height="58" rx="8" fill="#8fdcff" stroke="#fff" stroke-width="6"/><rect x="-170" y="-4" width="340" height="16" rx="8" fill="#d9b48a"/>',
   handhint:'<g stroke="#33304a" stroke-width="5" stroke-linejoin="round" fill="#fff"><path d="M-9,4 q0,-12 9,-12 t9,12 v30 l22,5 q13,4 11,17 l-6,28 q-2,8 -10,8 h-24 q-7,0 -11,-6 l-22,-32 q-4,-8 4,-11 q6,-2 11,4 l7,7Z"/></g>',
   egg:'<ellipse cy="-90" rx="80" ry="102" fill="#fff6e0"/><path d="M-78,-112 l26,20 l26,-22 l26,22 l26,-22 l26,22 l26,-20 l-1,38 l-25,18 l-26,-20 l-26,20 l-26,-20 l-26,20 l-25,-18Z" fill="#ff8fc7"/><circle cx="-34" cy="-34" r="13" fill="#5cc8ff"/><circle cx="8" cy="-22" r="12" fill="#ffd93d"/><circle cx="42" cy="-40" r="12" fill="#7ed069"/><circle cx="-20" cy="-152" r="11" fill="#a78bfa"/><circle cx="24" cy="-150" r="11" fill="#ff9f43"/><g class="crack" fill="none" stroke="#7a5a4a" stroke-width="5" stroke-linejoin="round"></g>'
 };

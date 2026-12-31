@@ -19,6 +19,23 @@ function boxScene(s,open){
 /* drinking from a glass held in one hand */
 async function sip(s,e,g,h){await e.pose({[h+'x']:h==='l'?-14:14,[h+'y']:-176},320);for(let i=1;i<4;i++){s.sfx('splash');g.q('.w').setAttribute('transform',`scale(1,${1-i*.28})`);await e.pose({hd:i%2?-5:0},240,'io')}await e.pose({hd:0,[h+'x']:h==='l'?-90:90,[h+'y']:-140,eye:0,open:1},300);s.burst('heart',e.x,-290,12);s.sfx('chime');await s.wait(700)}
 
+/* a room with a door on the right */
+function indoors(s,open){put(s,'room','room',0,0);put(s,'hole','doorhole',140,0,1);const d=put(s,'door','door',76,0,1);if(open)d.sx=.08;s.layer.append(s.n.mum.g)}
+/* she lies on the bed with her head on the pillow */
+const BED={x:30,y:-84};
+function bedroom(s,asleep){
+  put(s,'room','room',0,0);put(s,'wnight','windownight',150,-262,1);const w=put(s,'wday','windowday',150,-262,1);w.o=asleep?0:1;put(s,'bed','bed',BED.x,Y);s.layer.append(s.n.mum.g);
+  const e=elly(s,asleep?BED.x+101:-110);if(asleep){Object.assign(e,{y:BED.y,r:-90,eye:0,lx:-60,ly:-100,rx:60,ry:-100});e.e.sh.style.display='none'}
+  const b=put(s,'blanket','blanket',asleep?BED.x:BED.x+95,Y);if(!asleep){b.sx=.5;s.layer.insertBefore(b.g,e.g)}
+  put(s,'dark','dark',0,0).o=asleep?.42:0;
+  for(const k of [0,1]){const z=put(s,'z'+k,'zzz',0,0,1);z.o=0}s.dream=asleep;
+  s.each=()=>{for(const k of [0,1]){const z=s.n['z'+k],q=(now*.45+k*.5)%1;z.x=BED.x-90+q*60;z.y=-190-q*110;z.s=.6+q*.7;z.o=s.dream&&!s.awake?Math.min(1,q*5,(1-q)*3):0}}}
+function lampRoom(s,on){put(s,'room','room',0,0);put(s,'glow','glow',160,-235,1);s.layer.append(s.n.mum.g);elly(s,-60);put(s,'dark','dark',0,0);put(s,'lamp','lamp',160,Y,1);light(s,on,1)}
+function light(s,on,ms=350){s.n.lamp.q('.shade').setAttribute('fill',on?'#ffe066':'#8a86a8');const d={o:on?0:.5},g={o:on?1:0};if(ms===1){Object.assign(s.n.dark,d);Object.assign(s.n.glow,g)}else{s.to(s.n.dark,d,ms);s.to(s.n.glow,g,ms)}}
+function carScene(s,inside){put(s,'back','carback',84,Y);const e=elly(s,inside?64:-140);if(inside){e.y=-8;Object.assign(e,{rx:86,ry:-150,lx:20,ly:-150});e.e.sh.style.display='none'}put(s,'car','car',84,Y);if(!inside)s.layer.append(e.g)}
+/* mum and the child hand in hand; both arms follow one point */
+function joined(s){const m=s.n.mum,e=s.n.elly,j=s.join={y:-92};s.each=()=>{if(s.joinOff)return;Object.assign(m,reachTo(m,'r',-256,j.y));Object.assign(e,reachTo(e,'l',-244,j.y))};s.each()}
+
 const ACTS={
   come:{set(s){const e=elly(s,200);e.y=-40;e.s=.34},touch:{tap:'elly'},
     async go(s){const e=s.n.elly,m=s.n.mum;e.pose({rx:80,ry:-270,open:1},200);await s.wait(250);m.pose({lx:-120,ly:-170,rx:120,ry:-170,open:1},300);await e.walkTo(m.x+108,1700,{y:Y+8,s:E});s.sfx('chime');s.burst('heart',m.x+50,-300,14);m.pose({rx:70,ry:-110,eye:0,ht:9},280);await e.pose({lx:-88,ly:-160,ht:-10,eye:0,open:1},280);await s.wait(900)}},
@@ -93,6 +110,38 @@ const ACTS={
     async go(s){const g=s.n.glass,e=s.n.elly;g.held=null;s.sfx('whoosh');await s.to(g,{x:-65,y:-72},420);s.n.mum.rest();g.hold(e,'l',0,34);await sip(s,e,g,'l')}},
   hand:{set(s){elly(s,140);s.n.mum.pose({rx:128,ry:-52},1)},touch:{drag:'elly',to:'mum'},
     async go(s){const e=s.n.elly,m=s.n.mum;await e.walkTo(-160,600,{y:Y});const j={y:-92,fn(){Object.assign(m,reachTo(m,'r',-256,j.y));Object.assign(e,reachTo(e,'l',-244,j.y))}};j.fn();s.sfx('pop');s.burst('heart',-250,-120,12);s.sfx('chime');for(let i=0;i<6;i++){m.pose({r:i%2?-3:3},270,'io');e.pose({r:i%2?3:-3},270,'io');await s.to(j,{y:i%2?-78:-138},270,'io')}m.r=e.r=0}},
+  comein:{set(s){indoors(s,true);const e=elly(s,140);e.y=-6;e.s=.55;s.layer.append(s.n.door.g)},touch:{tap:'elly,hole'},
+    async go(s){const e=s.n.elly,m=s.n.mum;e.pose({lx:-112,ly:-250,open:1},200);m.pose({lx:-120,ly:-190,rx:130,ry:-190,open:1},300);s.layer.append(e.g);await e.walkTo(-70,1300,{y:Y,s:E});s.sfx('whoosh');await s.to(s.n.door,{sx:1},420);s.sfx('thump');s.burst('heart',-120,-280,12);s.sfx('chime');await e.cheer(1)}},
+  goout:{set(s){indoors(s,true);elly(s,-110)},touch:{tap:'hole,door'},
+    async go(s){const e=s.n.elly;await e.pose({rx:140,ry:-200},200);await e.walkTo(140,1200,{y:-6,s:.55});s.burst('star',140,-150,12);s.sfx('chime');for(let i=0;i<3;i++){await e.pose({rx:120,ry:-260,open:1},180,'io');await e.pose({rx:80,ry:-285},180,'io')}await s.wait(400)}},
+  inside:{set(s){s.layer.prepend(put(s,'house','house',-345,Y-4,1).g);put(s,'cloud','cloud',130,-352,1);elly(s,130,{mood:-.4,lx:-60,ly:-280,rx:60,ry:-280});s.each=()=>{if(!s.dry&&Math.random()<.25)s.burst('drop',130+rnd(-70,70),-318,1,.1)}},touch:{tap:'elly'},
+    async go(s){const e=s.n.elly,m=s.n.mum;m.pose({rx:140,ry:-190,open:1},250);for(let i=0;i<3;i++)s.wait(i*300).then(()=>s.sfx('splash'));e.pose({mood:1,open:1},200);await e.walkTo(-268,1300,{y:Y+6});s.dry=true;m.pose({rx:72,ry:-110,eye:0,ht:9},260);await e.pose({lx:-88,ly:-160,ht:-10,eye:0},260);s.burst('heart',-320,-300,14);s.sfx('chime');s.to(s.n.cloud,{x:420,o:0},900);await s.wait(900)}},
+  wake:{set(s){bedroom(s,true)},touch:{tap:'elly,blanket'},
+    async go(s){const e=s.n.elly;s.awake=true;s.to(s.n.dark,{o:0},700);s.to(s.n.wday,{o:1},700);s.sfx('chime');for(const k of [0,1])s.n['z'+k].o=0;await e.pose({eye:1,open:1},250);await s.wait(250);s.sfx('whoosh');s.to(s.n.blanket,{x:120,sx:.5},450);s.layer.append(e.g);s.to(e,{r:0},560);await s.arc(e,-30,Y+16,90,620);s.sfx('boing');await e.pose({lx:-95,ly:-300,rx:95,ry:-300,eye:0,open:1},350);await s.wait(400);await e.pose({eye:1,...up},200);s.burst('star',-30,-330,14);await s.wait(500);await e.rest()}},
+  sleep:{set(s){bedroom(s,false)},touch:{tap:'bed,blanket'},
+    async go(s){const e=s.n.elly;await e.pose({eye:0,open:1,lx:-30,ly:-200},350);await s.wait(300);s.sfx('whoosh');s.to(e,{r:-90},560);await s.arc(e,BED.x+101,BED.y,110,640);s.layer.append(s.n.blanket.g,s.n.dark.g,s.n.z0.g,s.n.z1.g);s.to(s.n.blanket,{x:BED.x,sx:1},420);e.pose({open:0,eye:0,lx:-60,ly:-100,rx:60,ry:-100},300);s.to(s.n.dark,{o:.42},900);s.to(s.n.wday,{o:0},900);[0,2,1,0].forEach((n,i)=>s.wait(i*380).then(()=>s.sfx('note',[4,2,1,0][i])));s.dream=true;await s.wait(1900)}},
+  puton:{set(s){elly(s,-50);put(s,'hat','hat',145,Y+4,1)},touch:{drag:'hat',to:'elly'},
+    async go(s){const e=s.n.elly,h=s.n.hat;s.sfx('whoosh');await e.pose({lx:-80,ly:-270,rx:80,ry:-270},250);const p=e.hand('head');await s.to(h,{x:p.x,y:p.y,r:0},420);h.hold(e,'head');s.sfx('pop');e.pose({sq:.92},90).then(()=>e.pose({sq:1},400,'bounce'));s.burst('star',e.x,-330,14);s.sfx('chime');await e.pose({ht:7,open:1},250);await e.pose({ht:-7,rx:120,ry:-200},300);await e.pose({ht:0},250);await s.wait(300)}},
+  takeoff:{set(s){elly(s,-30);put(s,'mat','mat',160,Y+22,.8);put(s,'hat','hat').hold(s.n.elly,'head')},touch:{tap:'hat'},
+    async go(s){const e=s.n.elly,h=s.n.hat;await e.pose({lx:-76,ly:-300,rx:76,ry:-300},250);s.sfx('pop');h.held=null;s.to(h,{r:360},700);e.pose({rx:140,ry:-220,open:1},300);await s.arc(h,160,Y+12,130,700);h.r=0;s.sfx('thump');s.burst('star',160,-20,10);await e.rest();for(let i=0;i<4;i++)await e.pose({ht:i%2?-9:9},130,'io');s.sfx('giggle');await e.pose({ht:0,eye:0,open:1},200);await s.wait(400)}},
+  hot:{set(s){put(s,'stool','stool',130,Y,1);put(s,'bowl','bowl',130,Y-72,1);elly(s,-70);s.each=()=>{if(!s.cool&&Math.random()<.13)s.burst('puff',130+rnd(-30,30),-95,1,.22)}},touch:{tap:'bowl'},
+    async go(s){const e=s.n.elly;await e.pose({...reachTo(e,'r',88,-96),open:0},350);s.sfx('skid');s.burst('puff',120,-100,8,.7);await e.pose({rx:96,ry:-215,lx:-96,ly:-215,open:1,mood:-.3},130);for(let i=0;i<5;i++)await e.pose({rx:i%2?80:116,ry:-230},110,'io');for(let i=0;i<3;i++){s.sfx('whoosh');s.n.mum.pose({ht:6,open:.5},200);await e.pose({ht:8,open:.35,mood:0},260);s.burst('puff',130,-110,4,.9);await e.pose({ht:0},200)}s.cool=true;s.n.mum.pose({ht:0,open:0});await e.pose({mood:1,eye:0,rx:74,ry:-92},250);s.burst('heart',e.x,-280,8);await s.wait(400)}},
+  cold:{set(s){elly(s,-30,{rx:104,ry:-150});put(s,'ice','icecream',0,0,1.15).hold(s.n.elly,'r',0,-12)},touch:{tap:'ice'},
+    async go(s){const e=s.n.elly;await e.pose({rx:52,ry:-172,open:1},300);s.sfx('pop');await e.pose({open:.3},200);await e.pose({rx:104,ry:-150,eye:0,open:.8,lx:-40,ly:-150},180);for(let i=0;i<10;i++){if(i%3===0)s.sfx('note',7);await e.pose({r:i%2?3:-3,ht:i%2?-4:4},60,'io')}s.burst('bubble',e.x,-230,10,.7);await e.pose({r:0,ht:0,eye:1,open:1},200);s.sfx('giggle');s.burst('heart',e.x,-300,8);await s.wait(500)}},
+  putin:{set(s){elly(s,-90);put(s,'back','bagback',140,Y+14,1.1);put(s,'book','book',10,Y-20,.7);put(s,'bag','bag',140,Y+14,1.1)},touch:{drag:'book',to:'bag'},
+    async go(s){const n=s.n;n.elly.pose({rx:140,ry:-190},250);s.layer.insertBefore(n.book.g,n.bag.g);s.sfx('whoosh');await s.arc(n.book,140,-130,60,480);await s.to(n.book,{y:-40},260,'in');s.sfx('thump');s.to(n.bag,{sy:.9},80).then(()=>s.to(n.bag,{sy:1},420,'bounce'));s.burst('star',140,-130,12);await n.elly.cheer(1)}},
+  takeout:{set(s){elly(s,-90);put(s,'back','bagback',140,Y+14,1.1);put(s,'teddy','teddy',140,-10,.75);put(s,'bag','bag',140,Y+14,1.1)},touch:{tap:'bag,teddy'},
+    async go(s){const n=s.n,e=n.elly,t=n.teddy;e.pose({rx:140,ry:-170},250);s.sfx('whoosh');await s.to(t,{y:-150},420,'back');s.layer.append(t.g);e.pose({lx:-34,ly:-150,rx:34,ry:-150},420);await s.arc(t,e.x,-60,70,520);t.hold(e,'m',0,44);s.sfx('chime');s.burst('heart',e.x,-300,14);await e.pose({eye:0,open:1,ht:8},220);await e.hop(50);await s.wait(300)}},
+  turnon:{set(s){lampRoom(s,false)},touch:{tap:'lamp'},
+    async go(s){const e=s.n.elly;await e.pose(reachTo(e,'r',132,-128),350);s.sfx('pop');light(s,true);s.sfx('chime');s.burst('star',140,-240,14);await e.pose({...up,open:1},260);await s.wait(700)}},
+  turnoff:{set(s){lampRoom(s,true)},touch:{tap:'lamp'},
+    async go(s){const e=s.n.elly;await e.pose(reachTo(e,'r',132,-128),350);s.sfx('pop');light(s,false);await e.rest();for(let i=0;i<3;i++){s.sfx('note',[4,2,0][i]);await s.wait(260)}await e.pose({eye:0,open:1},220);await s.wait(400)}},
+  getin:{set(s){carScene(s,false)},touch:{tap:'car'},
+    async go(s){const n=s.n,e=n.elly;s.layer.insertBefore(e.g,n.car.g);s.sfx('boing');await s.arc(e,64,-8,120,640);s.sfx('thump');s.to(n.car,{sy:.92},80).then(()=>s.to(n.car,{sy:1},400,'bounce'));await e.pose({rx:86,ry:-150,lx:20,ly:-150,open:1},200);s.sfx('trumpet');await s.wait(450);for(let i=0;i<8;i++){const d=i%2?-5:5;for(const k of [n.car,n.back])s.to(k,{y:Y+d},110);s.to(e,{y:-8+d,x:64+i*3},110);s.to(n.car,{x:84+i*3},110);s.to(n.back,{x:84+i*3},110);if(i%2)s.burst('puff',-70,0,2,.5);await s.wait(125)}s.sfx('chime');s.burst('star',100,-280,12);await s.wait(400)}},
+  getout:{set(s){carScene(s,true)},touch:{tap:'elly,car'},
+    async go(s){const n=s.n,e=n.elly;await e.pose({...up,open:1},200);s.layer.append(e.g);s.sfx('boing');await s.arc(e,-110,Y+8,130,700);s.sfx('thump');s.to(n.car,{sy:1.06},90).then(()=>s.to(n.car,{sy:1},400,'bounce'));s.burst('star',-110,10,12);await e.cheer(1)}},
+  letgo:{set(s){elly(s,-160);joined(s)},touch:{tap:'elly'},
+    async go(s){const e=s.n.elly,m=s.n.mum;for(let i=0;i<3;i++)await s.to(s.join,{y:i%2?-138:-78},260,'io');s.joinOff=true;s.sfx('pop');s.burst('star',-250,-110,12);m.rest();e.pose({lx:-120,ly:-240,rx:120,ry:-240,open:1},220);await e.walkTo(110,1000);s.sfx('whoosh');await s.to(e,{r:360},600);e.r=0;s.sfx('chime');s.burst('confetti',110,-300,14);m.pose({rx:110,ry:-260,open:1},220);await e.cheer(1)}},
   outside:{set(s){put(s,'room','room',0,0);put(s,'hole','doorhole',95,0,1);const d=put(s,'door','door',31,0,1);s.layer.append(s.n.mum.g);elly(s,-130)},touch:{tap:'door,hole'},
     async go(s){const e=s.n.elly;s.sfx('whoosh');await s.to(s.n.door,{sx:.08},600);s.burst('star',95,-150,12);await e.walkTo(95,900,{s:.55,y:-6});s.sfx('chime');s.to(s.n.door,{o:0},500);s.to(s.n.hole,{o:0},500);s.to(e,{s:E,y:Y,x:0},700);await s.to(s.n.room,{o:0},700);await Promise.all([e.cheer(1),s.n.mum.cheer(1)]);s.burst('confetti',0,-330,16)}}
 };
@@ -103,9 +152,10 @@ function road(s,speed){s.speed=speed;const f=Array.from({length:15},(_,i)=>put(s
   s.each=dt=>{for(const p of f){p.x-=s.speed*330*dt;if(p.x<-800)p.x+=1500}s.n.mum.walk=s.speed>.3?1:0}}
 
 /* ---------- the stories: who speaks, how the other one answers ---------- */
-const BABY_SAYS=new Set(['more','done','help','can','happy','sad','yes','no','water']);
+const BABY_SAYS=new Set(['more','done','help','can','happy','sad','yes','no','water','hot','cold']);
 /* first answer comes while it happens, second when it is finished */
-const ANSWERS={come:['coming2','hug'],go:['okay2','did2'],sit:['okay2','did2'],stand:['okay2','did2'],stop:['okay2','well'],walk:['okay2','yay'],give:['gave2','thanksb'],take:['thanks2',''],open:['okay2','wow'],close:['okay2','did2'],pick:['okay2','did2'],put:['okay2','well'],throw:['okay2','yay'],catch:['okay2','did2'],eat:['okay2','yummy'],drink:['okay2','yummy'],wash:['okay2','did2'],wipe:['okay2','did2'],shoeon:['okay2','did2'],shoeoff:['okay2','did2'],
+const ANSWERS={comein:['coming2','hug'],goout:['okay2','yay'],inside:['coming2','hug'],wake:['okay2','yay'],sleep:['okay2',''],puton:['okay2','did2'],takeoff:['okay2','did2'],hot:['mwait',''],cold:['mcold','yummy'],putin:['okay2','did2'],takeout:['okay2','wow'],turnon:['okay2','wow'],turnoff:['okay2','did2'],getin:['okay2','yay'],getout:['okay2','did2'],letgo:['okay2','yay'],
+  come:['coming2','hug'],go:['okay2','did2'],sit:['okay2','did2'],stand:['okay2','did2'],stop:['okay2','well'],walk:['okay2','yay'],give:['gave2','thanksb'],take:['thanks2',''],open:['okay2','wow'],close:['okay2','did2'],pick:['okay2','did2'],put:['okay2','well'],throw:['okay2','yay'],catch:['okay2','did2'],eat:['okay2','yummy'],drink:['okay2','yummy'],wash:['okay2','did2'],wipe:['okay2','did2'],shoeon:['okay2','did2'],shoeoff:['okay2','did2'],
   more:['mhere','thanks2'],done:['well',''],help:['mhelp2','thanks2'],can:['mcan','did2'],happy:['mhappy','yay'],sad:['hug','thanks2'],yes:['mhere','yummy'],no:['mok',''],brush:['okay2','did2'],face:['okay2','did2'],toys:['okay2','did2'],book:['okay2','wow'],water:['mhere','thanks2'],here:['thanks2','yummy'],hand:['okay2','yay'],outside:['yay','']};
 const TALK_BABY=new Set(['okay2','coming2','did2','gave2','thanks2','yummy','wow','yay','hibaby']);
 const MX=-385;
@@ -117,8 +167,8 @@ async function visitor(s){const k=turn++%2?'pappa':'chetta',v=s.add('guest',new 
 function frame(s,W,cx=0,max=1){const k=Math.min(max,W/735);s.g.setAttribute('transform',`translate(${cx+107*k},${14}) scale(${k})`)}
 /* mum shows what she means with her hands while she talks */
 async function gesture(m,id){
-  if(['give','take','yes','no','water','here','hand'].includes(id)||m.walk)return;
-  if(id==='come'){for(let i=0;i<3;i++){await m.pose({rx:150,ry:-230},240,'io');await m.pose({rx:84,ry:-190},240,'io')}}
-  else if(id==='go'||id==='outside'){await m.pose({rx:178,ry:-205},300);await m.scene.wait(900)}
+  if(['give','take','yes','no','water','here','hand','letgo'].includes(id)||m.walk)return;
+  if(id==='come'||id==='comein'||id==='inside'){for(let i=0;i<3;i++){await m.pose({rx:150,ry:-230},240,'io');await m.pose({rx:84,ry:-190},240,'io')}}
+  else if(id==='go'||id==='goout'||id==='outside'){await m.pose({rx:178,ry:-205},300);await m.scene.wait(900)}
   else{for(let i=0;i<2;i++){await m.pose({rx:130,ry:-215,ht:5},260,'io');await m.pose({rx:116,ry:-180,ht:0},260,'io')}}
   m.rest()}
